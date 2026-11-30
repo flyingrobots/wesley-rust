@@ -2,7 +2,7 @@
 
 This repository publishes one crate to crates.io: `wesley-rust-syntax`. `wesley-emit-rust` is `publish = false`; its next release belongs to Wesley's major-version change (flyingrobots/wesley#882), and the release workflow names `-p wesley-rust-syntax` on every `cargo publish`, so it cannot publish anything else.
 
-A release is an annotated tag `v<version>` on `main`, where `<version>` is the `version` in `crates/wesley-rust-syntax/Cargo.toml`. Pushing the tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml); nothing reaches crates.io until the owner approves the `crates-io` deployment.
+A release is an annotated tag `v<version>` on `main`, where `<version>` is the `version` in `crates/wesley-rust-syntax/Cargo.toml`. Pushing the tag runs [`.github/workflows/release.yml`](.github/workflows/release.yml); nothing reaches crates.io until the owner approves the `crates-io` deployment. That holds only while `CARGO_REGISTRY_TOKEN` is a secret of the `crates-io` environment alone (see step 3): a repository secret would be readable by any workflow run, including one that skips the approval.
 
 ## 1. Merge the release-prep pull request
 
@@ -30,7 +30,7 @@ The `gate` job refuses a lightweight tag, a tag whose commit is not on `origin/m
 
 ## 3. Approve the `crates-io` deployment
 
-The `publish` job waits in the `crates-io` environment, which only `v*` tags may deploy to and which needs the owner's approval. Approve it from the workflow run's page. The job checks that the tag still points at the commit the gate checked, then runs `cargo publish --locked -p wesley-rust-syntax` with the `CARGO_REGISTRY_TOKEN` secret. If crates.io already has the version (a re-run after a later job failed), it publishes nothing and succeeds.
+The `publish` job waits in the `crates-io` environment, which only `v*` tags may deploy to and which needs the owner's approval. Approve it from the workflow run's page. The job checks that the tag still points at the commit the gate checked, then runs `cargo publish --locked -p wesley-rust-syntax` with the `CARGO_REGISTRY_TOKEN` secret. That token lives only as a secret of the `crates-io` environment, never as a repository secret, so that no job outside the approved deployment can read it, and it should be scoped to the `wesley-rust-syntax` crate (a crates.io token limited to that crate name and the publish scope) so a leak cannot publish anything else. The owner sets and rotates it in the environment's settings; nothing in this repository does. If crates.io already has the version (a re-run after a later job failed), it publishes nothing and succeeds.
 
 ## 4. What `verify` checks
 
