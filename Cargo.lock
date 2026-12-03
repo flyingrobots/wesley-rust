@@ -1027,6 +1027,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "wesley-rust-web"
+version = "0.0.0"
+dependencies = [
+ "serde_json",
+ "wasm-bindgen",
+ "wesley-emit-rust",
+ "wesley-ir",
+]
+
+[[package]]
 name = "windows-link"
 version = "0.2.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

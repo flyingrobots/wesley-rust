@@ -41,6 +41,21 @@ The CLI rejects LE-binary output for operation arguments that are non-null
 and have a default. The shared codec plan needs a wire representation for
 omission. See [Wesley #985](https://github.com/flyingrobots/wesley/issues/985).
 
+## Generate Rust models in a browser
+
+The unpublished `wesley-rust-web` package exposes `emitRust(irJson)` to browser JavaScript. It takes Wesley L1 IR as JSON text and returns the same model declarations as `wesley-rust --human`. Malformed IR or an unsupported wire version throws a JavaScript error.
+
+With Rust 1.100.1, the `wasm32-unknown-unknown` target, and `wasm-bindgen` CLI 0.2.130, build the package and generate its browser module.
+
+```bash
+cargo build --locked --release --target wasm32-unknown-unknown -p wesley-rust-web
+wasm-bindgen --target web --out-dir browser-bindings target/wasm32-unknown-unknown/release/wesley_rust_web.wasm
+```
+
+_Listing 1. Build the Wasm library and generate the JavaScript module for native browser imports._
+
+Serve the generated JavaScript module and Wasm file together. Import the default initializer and `emitRust` from `wesley_rust_web.js`, await the initializer, then call `emitRust` with the serialized IR.
+
 ## Status
 
 `crates/wesley-emit-rust` comes from Wesley 0.3.0-alpha.4 at `bfff0f9a`. The

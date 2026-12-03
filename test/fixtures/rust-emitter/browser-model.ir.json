@@ -1,0 +1,21 @@
+{
+  "version": "1.0.0",
+  "types": [
+    {
+      "name": "Product",
+      "kind": "OBJECT",
+      "directives": {},
+      "fields": [
+        {
+          "name": "sku",
+          "type": {
+            "base": "ID",
+            "nullable": false,
+            "isList": false
+          },
+          "directives": {}
+        }
+      ]
+    }
+  ]
+}

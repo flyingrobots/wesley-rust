@@ -6,6 +6,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Added
 
+- Browser JavaScript can generate Rust model declarations from Wesley IR through the `wesley-rust-web` Wasm binding. The browser check compares its output with the CLI and checks both malformed and unsupported IR.
+
 - `wesley-rust` reads released Wesley IR from standard input or a file. It
   emits Rust models in JSON Lines by default and as Rust source with `--human`.
 - Pass `--operations` with Wesley's operation listing to generate bindings
