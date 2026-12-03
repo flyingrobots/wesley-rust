@@ -6,6 +6,7 @@ fn standalone_rust_target_reads_published_ir_from_stdin() {
     let executable = option_env!("CARGO_BIN_EXE_wesley-rust")
         .expect("Cargo must build the standalone Wesley Rust target");
     let mut child = Command::new(executable)
+        .arg("--human")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
