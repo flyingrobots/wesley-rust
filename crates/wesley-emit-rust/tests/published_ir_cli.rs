@@ -63,7 +63,7 @@ fn standalone_rust_target_emits_one_deterministic_json_record_by_default() {
     assert!(stdout.ends_with('\n'));
     assert_eq!(stdout.lines().count(), 1);
     let record: serde_json::Value = serde_json::from_str(&stdout).expect("output should be JSON");
-    assert_eq!(record["_schema"]["id"], "wesley-rust.cli");
+    assert_eq!(record["_schema"]["id"], "wesley-rust.cli.result");
     assert_eq!(record["_schema"]["version"], "1.0.0");
     assert_eq!(record["kind"], "result");
     let source = record["value"]
@@ -141,4 +141,106 @@ fn standalone_rust_target_uses_operation_listing_for_a_custom_root() {
     let source = String::from_utf8(codecs.stdout).expect("generated codecs should be UTF-8");
     let file = syn::parse_file(&source).expect("generated codecs should parse");
     assert!(file.items.iter().any(|item| matches!(item, syn::Item::Fn(item) if item.sig.ident == "encode_query_order_request")), "{source}");
+}
+
+#[test]
+fn machine_help_includes_every_output_schema() {
+    let help = Command::new(env!("CARGO_BIN_EXE_wesley-rust"))
+        .arg("--help")
+        .output()
+        .expect("machine help should run");
+    let schema = Command::new(env!("CARGO_BIN_EXE_wesley-rust"))
+        .arg("--schema")
+        .output()
+        .expect("schema command should run");
+
+    assert!(help.status.success() && schema.status.success());
+    assert!(help.stderr.is_empty() && schema.stderr.is_empty());
+    let help = json_lines(&help.stdout);
+    let schemas = json_lines(&schema.stdout);
+    assert_eq!(&help[1..], schemas);
+    assert_eq!(help[0]["kind"], "help");
+    assert_eq!(schemas.len(), 4);
+    validate_record(&help[0], &schemas);
+    for schema in &schemas {
+        assert_eq!(schema["kind"], "schema");
+        validate_record(schema, &schemas);
+    }
+    let mut ids = schemas
+        .iter()
+        .map(|schema| schema["value"]["properties"]["_schema"]["const"]["id"].as_str())
+        .collect::<Vec<_>>();
+    ids.sort_unstable();
+    assert_eq!(
+        ids,
+        [
+            Some("wesley-rust.cli.error"),
+            Some("wesley-rust.cli.help"),
+            Some("wesley-rust.cli.result"),
+            Some("wesley-rust.cli.schema"),
+        ]
+    );
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/plain-query.json");
+    let result = Command::new(env!("CARGO_BIN_EXE_wesley-rust"))
+        .arg(fixture)
+        .output()
+        .expect("result should run");
+    assert!(result.status.success());
+    assert!(result.stderr.is_empty());
+    let records = json_lines(&result.stdout);
+    assert_eq!(records.len(), 1);
+    validate_record(&records[0], &schemas);
+}
+
+#[test]
+fn unsupported_ir_version_is_a_schema_valid_stderr_record() {
+    let mut ir: serde_json::Value =
+        serde_json::from_slice(include_bytes!("fixtures/plain-query.json")).expect("valid fixture");
+    ir["version"] = serde_json::json!("99.0.0");
+    let dir = tempfile::tempdir().expect("fixture directory should create");
+    let path = dir.path().join("unsupported.json");
+    std::fs::write(&path, serde_json::to_vec(&ir).expect("IR should serialize"))
+        .expect("fixture should write");
+    let result = Command::new(env!("CARGO_BIN_EXE_wesley-rust"))
+        .arg(&path)
+        .output()
+        .expect("emitter should run");
+    assert!(!result.status.success());
+    assert!(result.stdout.is_empty());
+    let schemas = Command::new(env!("CARGO_BIN_EXE_wesley-rust"))
+        .arg("--schema")
+        .output()
+        .expect("schema command should run");
+    assert!(schemas.status.success());
+    let records = json_lines(&result.stderr);
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0]["kind"], "error");
+    assert!(records[0]["value"]
+        .as_str()
+        .expect("error message should be a string")
+        .contains("99.0.0"));
+    validate_record(&records[0], &json_lines(&schemas.stdout));
+}
+
+fn json_lines(bytes: &[u8]) -> Vec<serde_json::Value> {
+    let output = std::str::from_utf8(bytes).expect("JSON Lines should be UTF-8");
+    assert!(output.ends_with('\n'));
+    output
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("valid JSON line"))
+        .collect()
+}
+
+fn validate_record(record: &serde_json::Value, schemas: &[serde_json::Value]) {
+    let schema = schemas
+        .iter()
+        .map(|line| &line["value"])
+        .find(|schema| schema["properties"]["_schema"]["const"] == record["_schema"])
+        .expect("command should publish the record's schema");
+    let validator = jsonschema::validator_for(schema).expect("schema should compile");
+    let errors: Vec<_> = validator
+        .iter_errors(record)
+        .map(|error| error.to_string())
+        .collect();
+    assert!(errors.is_empty(), "invalid output {record}: {errors:?}");
 }

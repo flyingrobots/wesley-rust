@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flyingrobots.dev/wesley-rust/schemas/result/1.0.0",
+  "title": "Wesley Rust target result record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "_schema",
+    "kind",
+    "value"
+  ],
+  "properties": {
+    "_schema": {
+      "const": {
+        "id": "wesley-rust.cli.result",
+        "version": "1.0.0"
+      }
+    },
+    "kind": {
+      "const": "result"
+    },
+    "value": {
+      "type": "string"
+    }
+  }
+}

@@ -19,8 +19,13 @@ Read Wesley IR and emit Rust models.\n\
   --operations FILE  Read the separate Wesley operation listing for bindings\n\
   --le-binary        Emit little-endian binary codecs instead of models\n\
   --human            Print Rust source directly (alias: --humanize)\n\
-  --schema           Print the JSON Lines output schema\n";
-const SCHEMA: &str = include_str!("../schemas/cli.json");
+  --schema           Print the JSON Lines output schemas\n";
+const SCHEMAS: &[&str] = &[
+    include_str!("../schemas/result.json"),
+    include_str!("../schemas/error.json"),
+    include_str!("../schemas/help.json"),
+    include_str!("../schemas/schema.json"),
+];
 
 #[derive(Default)]
 struct Generate {
@@ -57,7 +62,7 @@ impl Output {
             serde_json::to_writer(
                 &mut *stream,
                 &json!({
-                    "_schema": {"id": "wesley-rust.cli", "version": "1.0.0"},
+                    "_schema": {"id": format!("wesley-rust.cli.{}", self.kind), "version": "1.0.0"},
                     "kind": self.kind,
                     "value": self.value,
                 }),
@@ -75,13 +80,10 @@ fn main() -> ExitCode {
     let remaining = args
         .into_iter()
         .filter(|arg| arg != "--human" && arg != "--humanize");
-    let result = parse(remaining).and_then(run);
-
+    let result = parse(remaining)
+        .and_then(|command| write_command(command, &mut io::stdout().lock(), human));
     match result {
-        Ok(output) => match output.write(&mut io::stdout().lock(), human) {
-            Ok(()) => ExitCode::SUCCESS,
-            Err(error) => fail(format!("Write output: {error}"), human),
-        },
+        Ok(()) => ExitCode::SUCCESS,
         Err(error) => fail(error, human),
     }
 }
@@ -121,19 +123,49 @@ fn parse(mut args: impl Iterator<Item = std::ffi::OsString>) -> Result<Command, 
     Ok(Command::Generate(generate))
 }
 
-fn run(command: Command) -> Result<Output, String> {
-    let generate = match command {
-        Command::Generate(generate) => generate,
-        Command::Help => return Ok(Output::text("help", HELP.to_owned())),
-        Command::Schema => {
-            let value = serde_json::from_str(SCHEMA).map_err(|error| error.to_string())?;
-            return Ok(Output {
-                kind: "schema",
-                value,
-                human: SCHEMA.to_owned(),
-            });
+fn write_command(command: Command, stream: &mut impl Write, human: bool) -> Result<(), String> {
+    let write_error = |error| format!("Write output: {error}");
+    match command {
+        Command::Generate(generate) => Output::text("result", generate_source(generate)?)
+            .write(stream, human)
+            .map_err(write_error),
+        Command::Help => {
+            Output::text("help", HELP.to_owned())
+                .write(stream, human)
+                .map_err(write_error)?;
+            if human {
+                return Ok(());
+            }
+            write_schemas(stream, human)
         }
-    };
+        Command::Schema => write_schemas(stream, human),
+    }
+}
+
+fn write_schemas(stream: &mut impl Write, human: bool) -> Result<(), String> {
+    let schemas = SCHEMAS
+        .iter()
+        .map(|schema| serde_json::from_str::<Value>(schema))
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| format!("Read embedded output schema: {error}"))?;
+    if human {
+        serde_json::to_writer_pretty(&mut *stream, &schemas)
+            .map_err(|error| format!("Write schemas: {error}"))?;
+        return writeln!(stream).map_err(|error| format!("Write schemas: {error}"));
+    }
+    for value in schemas {
+        Output {
+            kind: "schema",
+            value,
+            human: String::new(),
+        }
+        .write(stream, false)
+        .map_err(|error| format!("Write schemas: {error}"))?;
+    }
+    Ok(())
+}
+
+fn generate_source(generate: Generate) -> Result<String, String> {
     let ir: WesleyIR = match generate.ir.as_deref() {
         Some(path) if path != std::path::Path::new("-") => read_json_file(path, "IR")?,
         _ => serde_json::from_reader(io::stdin().lock())
@@ -147,12 +179,11 @@ fn run(command: Command) -> Result<Output, String> {
         .map(|path| read_json_file(path, "operation listing"))
         .transpose()?
         .unwrap_or_default();
-    let source = if generate.le_binary {
+    Ok(if generate.le_binary {
         emit_le_binary_rust(&ir, &operations, LE_BINARY_RUST_DEFAULT_CODEC_IMPORT)
     } else {
         emit_rust_with_operations(&ir, &operations)
-    };
-    Ok(Output::text("result", source))
+    })
 }
 
 fn read_json_file<T: serde::de::DeserializeOwned>(

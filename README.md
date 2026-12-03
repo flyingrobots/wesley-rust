@@ -21,7 +21,8 @@ wesley schema lower --schema schema.graphql --json --human |
 
 Pass an IR file as a positional argument to read from disk. The default output
 is one JSON Lines record containing the generated source. Use `--human` to
-write Rust source directly or `--schema` to inspect the output schema.
+write Rust source directly. Machine `--help` includes the schemas for the
+records the CLI emits. Use `--schema` to print the schemas on their own.
 
 For request structs and response aliases, save the operation listing from the
 same schema and pass it with `--operations`. This supplies the names of custom

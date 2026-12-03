@@ -11,6 +11,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - Pass `--operations` with Wesley's operation listing to generate bindings
   for standard or custom operation roots. Pass `--le-binary` to emit codecs
   for the same IR and operation listing.
+- Machine help publishes the versioned result, error, help and schema records.
+  `--schema` publishes the schemas on their own.
 
 ### Changed
 
