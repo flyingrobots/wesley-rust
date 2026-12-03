@@ -983,8 +983,6 @@ dependencies = [
 [[package]]
 name = "wesley-emit-codec"
 version = "0.4.0-alpha.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "52d6e993008c47019bf599829b3f31c92cfe854e785212dc7b4849a0e564e250"
 dependencies = [
  "wesley-core",
 ]

@@ -16,6 +16,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Changed
 
+- The standalone Rust emitter now builds the little-endian codec planner from its own workspace. Generated source and wire layout are unchanged.
+
 - The emitter uses `wesley-ir` 0.4.0-alpha.2. The model and operation binding
   printer uses `syn` and `prettyplease`, which indent fields and adjust blank
   lines while preserving the generated types and wire names.
