@@ -64,8 +64,9 @@ pub fn emit_le_binary_rust(
     };
 
     let boxed = boxed_edges(ir);
-    let names = Names::new(ir, operations);
-    for def in codec_definitions(ir, operations) {
+    let hidden_roots = binding_only_roots(ir, operations);
+    let names = Names::new(ir, operations, &hidden_roots);
+    for def in codec_definitions(ir, operations, &hidden_roots) {
         render_def(&mut items, &def, &boxed, &names);
     }
 
@@ -79,9 +80,12 @@ pub fn emit_le_binary_rust(
     output
 }
 
-fn codec_definitions(ir: &WesleyIR, operations: &[SchemaOperation]) -> Vec<CodecDef> {
+fn codec_definitions(
+    ir: &WesleyIR,
+    operations: &[SchemaOperation],
+    hidden_roots: &BTreeSet<&str>,
+) -> Vec<CodecDef> {
     let mut definitions = plan(ir, operations);
-    let hidden_roots = binding_only_roots(ir, operations);
     let has_root_models = operations
         .iter()
         .any(|operation| !hidden_roots.contains(operation.root_type_name.as_str()));

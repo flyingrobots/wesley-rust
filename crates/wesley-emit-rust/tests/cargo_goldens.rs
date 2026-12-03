@@ -29,7 +29,8 @@ serde_json = "1"
 "#;
 const ROOT_AS_DATA_SCHEMA: &str = "
 schema { query: Store }
-type Store { current: Store, order: Order }
+type Store { current: Store, order: Order, fooBar: String, foo_bar: String, alternate: _Store }
+type _Store { id: ID! }
 type Order { store: Store! }
 ";
 const CRATE_ROOT: &str = r#"

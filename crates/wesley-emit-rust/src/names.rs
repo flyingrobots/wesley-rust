@@ -46,16 +46,16 @@ pub(crate) struct Names {
 }
 
 impl Names {
-    pub(crate) fn new(ir: &WesleyIR, operations: &[SchemaOperation]) -> Self {
-        let roots = operations
-            .iter()
-            .map(|operation| operation.root_type_name.as_str())
-            .collect::<BTreeSet<_>>();
+    pub(crate) fn new(
+        ir: &WesleyIR,
+        operations: &[SchemaOperation],
+        hidden_roots: &BTreeSet<&str>,
+    ) -> Self {
         let emitted = ir
             .types
             .iter()
             .filter(|type_def| {
-                !roots.contains(type_def.name.as_str())
+                !hidden_roots.contains(type_def.name.as_str())
                     && !(type_def.kind == TypeKind::Scalar && is_builtin_scalar(&type_def.name))
             })
             .collect::<Vec<_>>();

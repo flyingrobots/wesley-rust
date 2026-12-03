@@ -55,9 +55,9 @@ impl RustFile {
 
     fn from_ir_and_operations(ir: &WesleyIR, operations: &[SchemaOperation]) -> Self {
         let boxed = recursion::boxed_edges(ir);
-        let names = Names::new(ir, operations);
-        let mut items = Vec::new();
         let hidden_roots = binding_only_roots(ir, operations);
+        let names = Names::new(ir, operations, &hidden_roots);
+        let mut items = Vec::new();
 
         for type_def in &ir.types {
             if hidden_roots.contains(type_def.name.as_str()) {
