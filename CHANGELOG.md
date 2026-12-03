@@ -24,6 +24,11 @@ All notable changes to this project are recorded here. The format follows [Keep 
   lines. Codec calls pass an encoder directly when its argument type matches
   the callback, leaving the binary wire format unchanged.
 
+### Fixed
+
+- Keep operation root models and their codecs when generated data or operation
+  bindings refer to them. This fixes missing types in custom-root schemas.
+
 ### Removed
 
 - The generic emitter no longer generates Weslaw validators or emits Weslaw

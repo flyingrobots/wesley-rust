@@ -27,10 +27,21 @@ serde_json = "1"
 
 [workspace]
 "#;
+const ROOT_AS_DATA_SCHEMA: &str = "
+schema { query: Store }
+type Store { current: Store, order: Order }
+type Order { store: Store! }
+";
 const CRATE_ROOT: &str = r#"
 pub mod codec;
 pub mod models;
 pub mod syntax_golden;
+pub mod root_models;
+
+pub mod root_codecs {
+    use super::root_models::*;
+    include!("root_codecs.rs");
+}
 
 pub mod binary {
     use super::models::*;
@@ -47,6 +58,21 @@ fn golden_crate_passes_cargo_check_and_clippy() {
     let checkout = tempfile::tempdir().expect("golden crate directory should create");
     let root = checkout.path();
     fs::create_dir(root.join("src")).expect("source directory should create");
+    let root_ir = lower_schema_sdl(ROOT_AS_DATA_SCHEMA).expect("custom-root schema should lower");
+    let root_operations = list_schema_operations_sdl(ROOT_AS_DATA_SCHEMA)
+        .expect("custom-root operations should resolve");
+    fs::write(
+        root.join("root.ir.json"),
+        serde_json::to_vec(&root_ir).expect("IR should serialize"),
+    )
+    .expect("IR should write");
+    fs::write(
+        root.join("root.operations.json"),
+        serde_json::to_vec(&root_operations).expect("operation listing should serialize"),
+    )
+    .expect("operation listing should write");
+    let root_models = emit(root, &[]);
+    let root_codecs = emit(root, &["--le-binary"]);
     for (path, source) in [
         ("Cargo.toml", MANIFEST),
         ("src/lib.rs", CRATE_ROOT),
@@ -54,6 +80,8 @@ fn golden_crate_passes_cargo_check_and_clippy() {
         ("src/models.rs", models.as_str()),
         ("src/codecs.rs", GOLDEN_CODEC),
         ("src/syntax_golden.rs", SYNTAX_GOLDEN),
+        ("src/root_models.rs", root_models.as_str()),
+        ("src/root_codecs.rs", root_codecs.as_str()),
     ] {
         fs::write(root.join(path), source).expect("golden crate file should write");
     }
@@ -63,6 +91,26 @@ fn golden_crate_passes_cargo_check_and_clippy() {
         root,
         &["clippy", "--offline", "--locked", "--", "-D", "warnings"],
     );
+}
+
+fn emit(root: &Path, args: &[&str]) -> String {
+    let output = Command::new(env!("CARGO_BIN_EXE_wesley-rust"))
+        .args(args)
+        .args([
+            "--human",
+            "--operations",
+            "root.operations.json",
+            "root.ir.json",
+        ])
+        .current_dir(root)
+        .output()
+        .expect("standalone emitter should run");
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    String::from_utf8(output.stdout).expect("generated Rust should be UTF-8")
 }
 
 fn cargo(root: &Path, args: &[&str]) {

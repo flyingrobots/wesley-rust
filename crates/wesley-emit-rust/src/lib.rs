@@ -57,13 +57,10 @@ impl RustFile {
         let boxed = recursion::boxed_edges(ir);
         let names = Names::new(ir, operations);
         let mut items = Vec::new();
-        let root_type_names = operations
-            .iter()
-            .map(|operation| operation.root_type_name.as_str())
-            .collect::<BTreeSet<_>>();
+        let hidden_roots = binding_only_roots(ir, operations);
 
         for type_def in &ir.types {
-            if root_type_names.contains(type_def.name.as_str()) {
+            if hidden_roots.contains(type_def.name.as_str()) {
                 continue;
             }
 
@@ -153,6 +150,50 @@ enum RustType {
     Vec(Box<RustType>),
     Option(Box<RustType>),
     Box(Box<RustType>),
+}
+
+// Keep root types referenced by generated data or operation bindings. A root
+// retained as data can itself reference other root types.
+fn binding_only_roots<'a>(
+    ir: &'a WesleyIR,
+    operations: &'a [SchemaOperation],
+) -> BTreeSet<&'a str> {
+    let mut roots: BTreeSet<_> = operations
+        .iter()
+        .map(|operation| operation.root_type_name.as_str())
+        .collect();
+    let mut references = Vec::new();
+    for model in &ir.types {
+        if !roots.contains(model.name.as_str()) {
+            references.extend(referenced_models(model));
+        }
+    }
+    for operation in operations {
+        references.push(operation.result_type.base.as_str());
+        references.extend(
+            operation
+                .arguments
+                .iter()
+                .map(|arg| arg.r#type.base.as_str()),
+        );
+    }
+
+    while let Some(name) = references.pop() {
+        if roots.remove(name) {
+            if let Some(model) = ir.types.iter().find(|model| model.name == name) {
+                references.extend(referenced_models(model));
+            }
+        }
+    }
+    roots
+}
+
+fn referenced_models(model: &TypeDefinition) -> impl Iterator<Item = &str> {
+    model
+        .fields
+        .iter()
+        .map(|field| field.r#type.base.as_str())
+        .chain(model.union_members.iter().map(String::as_str))
 }
 
 fn struct_from_type(
