@@ -37,6 +37,9 @@ target/debug/wesley-rust --human --le-binary --operations schema.operations.json
 
 Include the codecs in a module that can see the generated models. The codec
 runtime must provide `CodecError`, `Reader` and `Writer` in `crate::codec`.
+The CLI rejects LE-binary output for operation arguments that are non-null
+and have a default. The shared codec plan needs a wire representation for
+omission. See [Wesley #985](https://github.com/flyingrobots/wesley/issues/985).
 
 ## Status
 

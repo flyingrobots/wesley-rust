@@ -77,10 +77,7 @@ fn main() -> ExitCode {
     let human = args
         .iter()
         .any(|arg| arg == "--human" || arg == "--humanize");
-    let remaining = args
-        .into_iter()
-        .filter(|arg| arg != "--human" && arg != "--humanize");
-    let result = parse(remaining)
+    let result = parse(args.into_iter())
         .and_then(|command| write_command(command, &mut io::stdout().lock(), human));
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -97,6 +94,7 @@ fn parse(mut args: impl Iterator<Item = std::ffi::OsString>) -> Result<Command, 
     let mut generate = Generate::default();
     while let Some(arg) = args.next() {
         match arg.to_str() {
+            Some("--human" | "--humanize") => {}
             Some("--help" | "-h") => return Ok(Command::Help),
             Some("--schema") => return Ok(Command::Schema),
             Some("--operations") => {
@@ -180,6 +178,18 @@ fn generate_source(generate: Generate) -> Result<String, String> {
         .transpose()?
         .unwrap_or_default();
     Ok(if generate.le_binary {
+        for operation in &operations {
+            if let Some(argument) = operation
+                .arguments
+                .iter()
+                .find(|argument| !argument.r#type.nullable && argument.default_value.is_some())
+            {
+                return Err(format!(
+                    "LE-binary codecs do not support omitted defaults for {}.{}({}:)",
+                    operation.root_type_name, operation.field_name, argument.name
+                ));
+            }
+        }
         emit_le_binary_rust(&ir, &operations, LE_BINARY_RUST_DEFAULT_CODEC_IMPORT)
     } else {
         emit_rust_with_operations(&ir, &operations)

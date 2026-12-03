@@ -137,6 +137,10 @@ impl Names {
             .insert(holder, sources.iter().cloned().zip(rust).collect());
     }
 
+    pub(crate) fn has_type(&self, name: &str) -> bool {
+        self.types.values().any(|allocated| allocated == name)
+    }
+
     /// The Rust name of the IR type `source`; a name the table does not hold
     /// (a type the IR does not define) is normalised on its own.
     pub(crate) fn type_name(&self, source: &str) -> String {

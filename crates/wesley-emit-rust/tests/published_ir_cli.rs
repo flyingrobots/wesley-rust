@@ -244,3 +244,60 @@ fn validate_record(record: &serde_json::Value, schemas: &[serde_json::Value]) {
         .collect();
     assert!(errors.is_empty(), "invalid output {record}: {errors:?}");
 }
+
+#[test]
+fn operations_requires_its_own_path_before_human_mode() {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/plain-query.json");
+    let output = Command::new(env!("CARGO_BIN_EXE_wesley-rust"))
+        .args(["--operations", "--human"])
+        .arg(fixture)
+        .stdin(Stdio::null())
+        .output()
+        .expect("standalone emitter should exit");
+    assert!(!output.status.success());
+    assert!(output.stdout.is_empty());
+    let error = String::from_utf8(output.stderr).expect("human error should be UTF-8");
+    assert_eq!(error.trim(), "--operations requires a file path");
+}
+
+#[test]
+fn codecs_reject_non_null_defaulted_operation_arguments() {
+    let dir = tempfile::tempdir().expect("fixture directory should create");
+    let ir_path = dir.path().join("schema.ir.json");
+    let operations_path = dir.path().join("schema.operations.json");
+    let sdl = "type Query { items(limit: Int! = 10): Int! }";
+    let ir = wesley_core::lower_schema_sdl(sdl).expect("schema should lower");
+    let operations = wesley_core::list_schema_operations_sdl(sdl).expect("operations should list");
+    std::fs::write(
+        &ir_path,
+        serde_json::to_vec(&ir).expect("IR should serialize"),
+    )
+    .expect("IR fixture should write");
+    std::fs::write(
+        &operations_path,
+        serde_json::to_vec(&operations).expect("operations should serialize"),
+    )
+    .expect("operation fixture should write");
+
+    let run = |args: &[&str]| {
+        Command::new(env!("CARGO_BIN_EXE_wesley-rust"))
+            .args(args)
+            .arg("--operations")
+            .arg(&operations_path)
+            .arg(&ir_path)
+            .output()
+            .expect("standalone emitter should exit")
+    };
+    let models = run(&["--human"]);
+    assert!(models.status.success(), "{:?}", models.stderr);
+    let codecs = run(&["--le-binary"]);
+    assert!(!codecs.status.success());
+    assert!(codecs.stdout.is_empty());
+    let records = json_lines(&codecs.stderr);
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0]["kind"], "error");
+    let message = records[0]["value"]
+        .as_str()
+        .expect("error value should be a string");
+    assert!(message.contains("items(limit:)"), "{message}");
+}

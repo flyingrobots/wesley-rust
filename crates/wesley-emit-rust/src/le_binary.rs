@@ -48,10 +48,12 @@ pub fn emit_le_binary_rust(
     operations: &[SchemaOperation],
     codec_import_path: &str,
 ) -> String {
-    let runtime_import = syn::parse_str::<Path>(codec_import_path)
-        .and_then(|path| syn::parse2(quote!(use #path::{CodecError, Reader, Writer};)));
+    let hidden_roots = binding_only_roots(ir, operations);
+    let names = Names::new(ir, operations, &hidden_roots);
+    let runtime = RuntimeNames::new(&names);
+    let runtime_import = runtime.import(codec_import_path);
     let mut items = match runtime_import {
-        Ok(item) => vec![item, runtime_port_contract()],
+        Ok(item) => vec![item, runtime_port_contract(&runtime)],
         Err(error) => {
             let diagnostic = format!("Invalid codec runtime module path: {error}");
             let invalid = syn::File {
@@ -64,10 +66,8 @@ pub fn emit_le_binary_rust(
     };
 
     let boxed = boxed_edges(ir);
-    let hidden_roots = binding_only_roots(ir, operations);
-    let names = Names::new(ir, operations, &hidden_roots);
     for def in codec_definitions(ir, operations, &hidden_roots) {
-        render_def(&mut items, &def, &boxed, &names);
+        render_def(&mut items, &def, &boxed, &names, &runtime);
     }
 
     let file = syn::File {
@@ -106,7 +106,49 @@ fn codec_definitions(
     definitions
 }
 
-fn runtime_port_contract() -> Item {
+struct RuntimeNames {
+    error: syn::Ident,
+    reader: syn::Ident,
+    writer: syn::Ident,
+}
+
+impl RuntimeNames {
+    fn new(models: &Names) -> Self {
+        Self {
+            error: runtime_name("CodecError", models),
+            reader: runtime_name("Reader", models),
+            writer: runtime_name("Writer", models),
+        }
+    }
+
+    fn import(&self, source: &str) -> syn::Result<Item> {
+        let path = syn::parse_str::<Path>(source)?;
+        let error = runtime_binding("CodecError", &self.error);
+        let reader = runtime_binding("Reader", &self.reader);
+        let writer = runtime_binding("Writer", &self.writer);
+        syn::parse2(quote!(use #path::{#error, #reader, #writer};))
+    }
+}
+
+fn runtime_name(source: &str, models: &Names) -> syn::Ident {
+    let mut candidate = source.to_owned();
+    while models.has_type(&candidate) {
+        candidate.insert_str(0, "__Wesley");
+    }
+    ident(&candidate)
+}
+
+fn runtime_binding(source: &str, alias: &syn::Ident) -> syn::UseTree {
+    let original = ident(source);
+    if original == *alias {
+        parse_quote!(#original)
+    } else {
+        parse_quote!(#original as #alias)
+    }
+}
+
+fn runtime_port_contract(runtime: &RuntimeNames) -> Item {
+    let error = &runtime.error;
     parse_quote! {
         /// Runtime port contract expected by the generated LE-binary codecs.
         pub mod codec_port {
@@ -151,23 +193,23 @@ fn runtime_port_contract() -> Item {
                 where
                     Self: Sized;
                 /// Read an unsigned 32-bit little-endian integer.
-                fn read_u32_le(&mut self) -> Result<u32, super::CodecError>;
+                fn read_u32_le(&mut self) -> Result<u32, super::#error>;
                 /// Read a signed 32-bit little-endian integer.
-                fn read_i32_le(&mut self) -> Result<i32, super::CodecError>;
+                fn read_i32_le(&mut self) -> Result<i32, super::#error>;
                 /// Read a canonical 32-bit little-endian float.
-                fn read_f32_le(&mut self) -> Result<f32, super::CodecError>;
+                fn read_f32_le(&mut self) -> Result<f32, super::#error>;
                 /// Read a boolean tag byte.
-                fn read_bool(&mut self) -> Result<bool, super::CodecError>;
+                fn read_bool(&mut self) -> Result<bool, super::#error>;
                 /// Read a length-prefixed UTF-8 string.
-                fn read_string(&mut self) -> Result<String, super::CodecError>;
+                fn read_string(&mut self) -> Result<String, super::#error>;
                 /// Read a nullable value with a presence tag.
-                fn read_option<T, F>(&mut self, read: F) -> Result<Option<T>, super::CodecError>
+                fn read_option<T, F>(&mut self, read: F) -> Result<Option<T>, super::#error>
                 where
-                    F: FnOnce(&mut Self) -> Result<T, super::CodecError>;
+                    F: FnOnce(&mut Self) -> Result<T, super::#error>;
                 /// Read a length-prefixed list.
-                fn read_list<T, F>(&mut self, read: F) -> Result<Vec<T>, super::CodecError>
+                fn read_list<T, F>(&mut self, read: F) -> Result<Vec<T>, super::#error>
                 where
-                    F: FnMut(&mut Self) -> Result<T, super::CodecError>;
+                    F: FnMut(&mut Self) -> Result<T, super::#error>;
                 /// Number of unread bytes remaining.
                 fn remaining(&self) -> usize;
             }
@@ -180,11 +222,12 @@ fn render_def(
     def: &CodecDef,
     boxed: &BTreeSet<(String, String)>,
     names: &Names,
+    runtime: &RuntimeNames,
 ) {
     let (codec, definitions) = match def {
         CodecDef::Enum { name, variants } => {
             let codec = CodecNames::new(&names.type_name(name), &names.codec_function(name));
-            let definitions = render_enum(&codec, variants, names);
+            let definitions = render_enum(&codec, variants, names, runtime);
             (codec, definitions)
         }
         CodecDef::Struct { name, fields, .. } => {
@@ -194,7 +237,7 @@ fn render_def(
                 .map(|field| field.name.as_str())
                 .collect();
             let codec = CodecNames::new(&names.type_name(name), &names.codec_function(name));
-            let definitions = render_struct(&codec, fields, &boxed_fields, names);
+            let definitions = render_struct(&codec, fields, &boxed_fields, names, runtime);
             (codec, definitions)
         }
         CodecDef::Operation {
@@ -207,11 +250,11 @@ fn render_def(
                 &names.request_name(scope, field_name),
                 &names.request_codec_function(scope, field_name),
             );
-            let definitions = render_struct(&codec, fields, &BTreeSet::new(), names);
+            let definitions = render_struct(&codec, fields, &BTreeSet::new(), names, runtime);
             (codec, definitions)
         }
     };
-    items.extend(codec.wrappers());
+    items.extend(codec.wrappers(runtime));
     items.extend(definitions);
 }
 
@@ -234,7 +277,12 @@ impl CodecNames {
         }
     }
 
-    fn wrappers(&self) -> [Item; 2] {
+    fn wrappers(&self, runtime: &RuntimeNames) -> [Item; 2] {
+        let RuntimeNames {
+            error,
+            reader,
+            writer,
+        } = runtime;
         let Self {
             ty,
             encode,
@@ -250,18 +298,18 @@ impl CodecNames {
             parse_quote! {
                 #(#encode_doc)*
                 pub fn #encode(value: &#ty) -> Vec<u8> {
-                    let mut writer = Writer::new();
+                    let mut writer = #writer::new();
                     #encode_value(&mut writer, value);
                     writer.finish()
                 }
             },
             parse_quote! {
                 #(#decode_doc)*
-                pub fn #decode(bytes: &[u8]) -> Result<#ty, CodecError> {
-                    let mut reader = Reader::new(bytes);
+                pub fn #decode(bytes: &[u8]) -> Result<#ty, #error> {
+                    let mut reader = #reader::new(bytes);
                     let value = #decode_value(&mut reader)?;
                     if reader.remaining() > 0 {
-                        return Err(CodecError::new("trailing bytes after decode".to_string()));
+                        return Err(#error::new("trailing bytes after decode".to_string()));
                     }
                     Ok(value)
                 }
@@ -270,7 +318,17 @@ impl CodecNames {
     }
 }
 
-fn render_enum(codec: &CodecNames, variants: &[String], names: &Names) -> [Item; 2] {
+fn render_enum(
+    codec: &CodecNames,
+    variants: &[String],
+    names: &Names,
+    runtime: &RuntimeNames,
+) -> [Item; 2] {
+    let RuntimeNames {
+        error,
+        reader,
+        writer,
+    } = runtime;
     let CodecNames {
         ty,
         encode_value,
@@ -293,16 +351,16 @@ fn render_enum(codec: &CodecNames, variants: &[String], names: &Names) -> [Item;
         .unzip();
     [
         parse_quote! {
-            fn #encode_value(writer: &mut Writer, value: &#ty) {
+            fn #encode_value(writer: &mut #writer, value: &#ty) {
                 match value { #(#encode)* }
             }
         },
         parse_quote! {
-            fn #decode_value(reader: &mut Reader) -> Result<#ty, CodecError> {
+            fn #decode_value(reader: &mut #reader) -> Result<#ty, #error> {
                 let discriminant = reader.read_u32_le()?;
                 match discriminant {
                     #(#decode)*
-                    other => Err(CodecError::new(format!(#diagnostic))),
+                    other => Err(#error::new(format!(#diagnostic))),
                 }
             }
         },
@@ -314,7 +372,13 @@ fn render_struct(
     fields: &[FieldPlan],
     boxed_fields: &BTreeSet<&str>,
     names: &Names,
+    runtime: &RuntimeNames,
 ) -> [Item; 2] {
+    let RuntimeNames {
+        error,
+        reader,
+        writer,
+    } = runtime;
     let CodecNames {
         ty,
         encode_value,
@@ -338,12 +402,12 @@ fn render_struct(
     let ignore_reader: Option<Stmt> = fields.is_empty().then(|| parse_quote!(let _ = reader;));
     [
         parse_quote! {
-            fn #encode_value(writer: &mut Writer, value: &#ty) {
+            fn #encode_value(writer: &mut #writer, value: &#ty) {
                 #(#encode)*
             }
         },
         parse_quote! {
-            fn #decode_value(reader: &mut Reader) -> Result<#ty, CodecError> {
+            fn #decode_value(reader: &mut #reader) -> Result<#ty, #error> {
                 #ignore_reader
                 Ok(#ty { #(#decode,)* })
             }

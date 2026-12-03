@@ -28,10 +28,11 @@ serde_json = "1"
 [workspace]
 "#;
 const ROOT_AS_DATA_SCHEMA: &str = "
-schema { query: Store }
+schema { query: Store, mutation: Writer }
 type Store { current: Store, order: Order, fooBar: String, foo_bar: String, alternate: _Store }
 type _Store { id: ID! }
-type Order { store: Store! }
+type Order { store: Store!, writer: Writer }
+type Writer { id: ID! }
 ";
 const CRATE_ROOT: &str = r#"
 pub mod codec;

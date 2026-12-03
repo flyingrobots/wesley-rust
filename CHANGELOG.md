@@ -27,7 +27,11 @@ All notable changes to this project are recorded here. The format follows [Keep 
 ### Fixed
 
 - Keep operation root models and their codecs when generated data or operation
-  bindings refer to them. This fixes missing types in custom-root schemas.
+  bindings refer to them. Runtime imports get distinct names when they
+  would shadow a model.
+- Diagnose missing `--operations` values before reading an input stream.
+- Report unsupported LE-binary requests when an operation argument is
+  non-null and has a default (flyingrobots/wesley#985).
 
 ### Removed
 
