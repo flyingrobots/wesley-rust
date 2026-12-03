@@ -18,6 +18,7 @@ use std::collections::BTreeSet;
 
 use proc_macro2::Literal;
 use quote::format_ident;
+use syn::parse::Parser;
 use syn::{parse_quote, Arm, Expr, FieldValue, Item, Path, Stmt};
 use wesley_rust_syntax::{doc_attrs, ident, print_file};
 
@@ -47,7 +48,7 @@ pub fn emit_le_binary_rust(
     operations: &[SchemaOperation],
     codec_import_path: &str,
 ) -> String {
-    let mut items = match syn::parse_str::<Path>(codec_import_path) {
+    let mut items = match Path::parse_mod_style.parse_str(codec_import_path) {
         Ok(path) => vec![
             parse_quote!(use #path::{CodecError, Reader, Writer};),
             runtime_port_contract(),
@@ -453,6 +454,24 @@ mod tests {
             types,
         };
         emit_le_binary_rust(&ir, &[], DEFAULT_CODEC_IMPORT)
+    }
+
+    #[test]
+    fn codec_runtime_import_rejects_generic_arguments_as_generated_diagnostic() {
+        let ir = WesleyIR {
+            version: "1.0.0".to_string(),
+            metadata: None,
+            directive_definitions: Vec::new(),
+            enum_value_directives: Default::default(),
+            types: Vec::new(),
+        };
+
+        let source = emit_le_binary_rust(&ir, &[], "crate::codec<T>");
+        let file = syn::parse_file(&source).expect("diagnostic source should parse");
+        let [Item::Macro(error)] = file.items.as_slice() else {
+            panic!("expected only a compile_error diagnostic, got {source}");
+        };
+        assert!(error.mac.path.is_ident("compile_error"));
     }
 
     #[test]
