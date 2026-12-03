@@ -17,8 +17,7 @@
 use std::collections::BTreeSet;
 
 use proc_macro2::Literal;
-use quote::format_ident;
-use syn::parse::Parser;
+use quote::{format_ident, quote};
 use syn::{parse_quote, Arm, Expr, FieldValue, Item, Path, Stmt};
 use wesley_rust_syntax::{doc_attrs, ident, print_file};
 
@@ -48,11 +47,10 @@ pub fn emit_le_binary_rust(
     operations: &[SchemaOperation],
     codec_import_path: &str,
 ) -> String {
-    let mut items = match Path::parse_mod_style.parse_str(codec_import_path) {
-        Ok(path) => vec![
-            parse_quote!(use #path::{CodecError, Reader, Writer};),
-            runtime_port_contract(),
-        ],
+    let runtime_import = syn::parse_str::<Path>(codec_import_path)
+        .and_then(|path| syn::parse2(quote!(use #path::{CodecError, Reader, Writer};)));
+    let mut items = match runtime_import {
+        Ok(item) => vec![item, runtime_port_contract()],
         Err(error) => {
             let diagnostic = format!("Invalid codec runtime module path: {error}");
             let invalid = syn::File {
@@ -472,6 +470,21 @@ mod tests {
             panic!("expected only a compile_error diagnostic, got {source}");
         };
         assert!(error.mac.path.is_ident("compile_error"));
+    }
+
+    #[test]
+    fn codec_runtime_import_accepts_rust_2015_module_names() {
+        let ir = WesleyIR {
+            version: "1.0.0".to_string(),
+            metadata: None,
+            directive_definitions: Vec::new(),
+            enum_value_directives: Default::default(),
+            types: Vec::new(),
+        };
+
+        let source = emit_le_binary_rust(&ir, &[], "crate::try");
+        let file = syn::parse_file(&source).expect("generated source should parse");
+        assert!(matches!(file.items.first(), Some(Item::Use(_))), "{source}");
     }
 
     #[test]
