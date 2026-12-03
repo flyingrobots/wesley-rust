@@ -16,7 +16,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use wesley_core::{SchemaOperation, TypeKind, WesleyIR};
+use wesley_core::SchemaOperation;
+use wesley_ir::{TypeKind, WesleyIR};
 use wesley_rust_syntax::unique_names;
 
 use crate::{
@@ -45,16 +46,16 @@ pub(crate) struct Names {
 }
 
 impl Names {
-    pub(crate) fn new(ir: &WesleyIR, operations: &[SchemaOperation]) -> Self {
-        let roots = operations
-            .iter()
-            .map(|operation| operation.root_type_name.as_str())
-            .collect::<BTreeSet<_>>();
+    pub(crate) fn new(
+        ir: &WesleyIR,
+        operations: &[SchemaOperation],
+        hidden_roots: &BTreeSet<&str>,
+    ) -> Self {
         let emitted = ir
             .types
             .iter()
             .filter(|type_def| {
-                !roots.contains(type_def.name.as_str())
+                !hidden_roots.contains(type_def.name.as_str())
                     && !(type_def.kind == TypeKind::Scalar && is_builtin_scalar(&type_def.name))
             })
             .collect::<Vec<_>>();
@@ -134,6 +135,10 @@ impl Names {
         let rust = unique_names(sources, rust_variant_name);
         self.variants
             .insert(holder, sources.iter().cloned().zip(rust).collect());
+    }
+
+    pub(crate) fn has_type(&self, name: &str) -> bool {
+        self.types.values().any(|allocated| allocated == name)
     }
 
     /// The Rust name of the IR type `source`; a name the table does not hold

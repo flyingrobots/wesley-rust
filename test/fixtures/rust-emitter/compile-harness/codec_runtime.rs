@@ -9,13 +9,14 @@ impl CodecError {
     }
 }
 
+#[derive(Default)]
 pub struct Writer {
     bytes: Vec<u8>,
 }
 
 impl Writer {
     pub fn new() -> Self {
-        Self { bytes: Vec::new() }
+        Self::default()
     }
 
     pub fn write_u32_le(&mut self, value: u32) {

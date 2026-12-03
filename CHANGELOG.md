@@ -4,6 +4,40 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## Unreleased
 
+### Added
+
+- `wesley-rust` reads released Wesley IR from standard input or a file. It
+  emits Rust models in JSON Lines by default and as Rust source with `--human`.
+- Pass `--operations` with Wesley's operation listing to generate bindings
+  for standard or custom operation roots. Pass `--le-binary` to emit codecs
+  for the same IR and operation listing.
+- Machine help publishes the versioned result, error, help and schema records.
+  `--schema` publishes the schemas on their own.
+
+### Changed
+
+- The emitter uses `wesley-ir` 0.4.0-alpha.2. The model and operation binding
+  printer uses `syn` and `prettyplease`, which indent fields and adjust blank
+  lines while preserving the generated types and wire names.
+- The little-endian binary codec printer also uses `syn` and `prettyplease`.
+  Rust output wraps long signatures, calls and closures and adjusts blank
+  lines. Codec calls pass an encoder directly when its argument type matches
+  the callback, leaving the binary wire format unchanged.
+
+### Fixed
+
+- Keep operation root models and their codecs when generated data or operation
+  bindings refer to them. Runtime imports get distinct names when they
+  would shadow a model.
+- Diagnose missing `--operations` values before reading an input stream.
+- Report unsupported LE-binary requests when an operation argument is
+  non-null and has a default (flyingrobots/wesley#985).
+
+### Removed
+
+- The generic emitter no longer generates Weslaw validators or emits Weslaw
+  provenance. Domain-specific targets own those behaviors.
+
 ## [0.1.0-alpha.1] - 2026-11-26
 
 The first release from this repository publishes `wesley-rust-syntax` 0.1.0-alpha.1 to crates.io. `wesley-emit-rust` is not published from here: crates.io already has its 0.3.0-alpha.4 from flyingrobots/wesley, and its next release belongs to Wesley's major-version change (flyingrobots/wesley#882).

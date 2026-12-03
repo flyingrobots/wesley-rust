@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flyingrobots.dev/wesley-rust/schemas/error/1.0.0",
+  "title": "Wesley Rust target error record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "_schema",
+    "kind",
+    "value"
+  ],
+  "properties": {
+    "_schema": {
+      "const": {
+        "id": "wesley-rust.cli.error",
+        "version": "1.0.0"
+      }
+    },
+    "kind": {
+      "const": "error"
+    },
+    "value": {
+      "type": "string"
+    }
+  }
+}

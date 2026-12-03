@@ -2,13 +2,52 @@
 
 A [Wesley](https://github.com/flyingrobots/wesley) target that emits Rust: models with serde, operation bindings, and little-endian binary codecs.
 
-Wesley compiles GraphQL SDL into an intermediate representation (IR), and does nothing else: it attaches no meaning to any directive and runs no targets. Every output language is its own repository, a standalone program and library that reads the IR (`wesley schema lower --json`). This one is a **generic** target: it emits Rust from a plain GraphQL schema without giving any directive a meaning, and it is the language tooling other targets (such as [wesley-parley](https://github.com/flyingrobots/wesley-parley)) render through. The decisions are recorded in flyingrobots/parley#116 and flyingrobots/wesley#882.
+Wesley compiles GraphQL SDL into an intermediate representation (IR). This
+target reads that IR as a standalone program. It generates Rust models without
+interpreting schema directives. Projects such as
+[wesley-parley](https://github.com/flyingrobots/wesley-parley) can also use the
+Rust syntax library directly. See [the emitter migration](https://github.com/flyingrobots/wesley/issues/882).
+
+## Generate Rust models
+
+Build the target from this checkout, then pass it IR from Wesley
+0.4.0-alpha.2.
+
+```sh
+cargo build --locked --bin wesley-rust
+wesley schema lower --schema schema.graphql --json --human |
+  target/debug/wesley-rust --human
+```
+
+Pass an IR file as a positional argument to read from disk. The default output
+is one JSON Lines record containing the generated source. Use `--human` to
+write Rust source directly. Machine `--help` includes the schemas for the
+records the CLI emits. Use `--schema` to print the schemas on their own.
+
+For request structs and response aliases, save the operation listing from the
+same schema and pass it with `--operations`. This supplies the names of custom
+query, mutation and subscription roots.
+
+```sh
+wesley schema lower --schema schema.graphql --json --human > schema.ir.json
+wesley schema operations --schema schema.graphql --json --human > schema.operations.json
+target/debug/wesley-rust --human --operations schema.operations.json schema.ir.json > models.rs
+target/debug/wesley-rust --human --le-binary --operations schema.operations.json schema.ir.json > codecs.rs
+```
+
+Include the codecs in a module that can see the generated models. The codec
+runtime must provide `CodecError`, `Reader` and `Writer` in `crate::codec`.
+The CLI rejects LE-binary output for operation arguments that are non-null
+and have a default. The shared codec plan needs a wire representation for
+omission. See [Wesley #985](https://github.com/flyingrobots/wesley/issues/985).
 
 ## Status
 
-`crates/wesley-emit-rust` is Wesley's Rust emitter, moved here with its history from flyingrobots/wesley at `bfff0f9a` (0.3.0-alpha.4) rather than rewritten. Its tests pass here against the published `wesley-core` 0.3.0-alpha.4. Wesley keeps its own copy until flyingrobots/wesley#882 removes it.
-
-The emitter does not yet meet the rules below: its model printer is hand-written and its LE-binary codecs are string templates (audit on flyingrobots/wesley#882). Moving both onto `syn` trees printed by `prettyplease` is issue #1.
+`crates/wesley-emit-rust` comes from Wesley 0.3.0-alpha.4 at `bfff0f9a`. The
+models, library operation bindings and little-endian binary codecs are built
+with `syn` and formatted by `prettyplease`. See
+[issue #1](https://github.com/flyingrobots/wesley-rust/issues/1) for the
+external target migration.
 
 `crates/wesley-rust-syntax` is the generic Rust syntax tooling that this emitter and other generating programs (such as wesley-parley) build on: naming (`type_name`, `field_name`, `variant_name`), raw-aware identifiers, `///` and `//!` doc attributes, `print_file` over `prettyplease`, and deterministic name de-duplication. It understands no schema and builds no code from strings. The emitter already takes its names from it. See [its README](crates/wesley-rust-syntax/README.md).
 
@@ -16,7 +55,7 @@ The emitter does not yet meet the rules below: its model printer is hand-written
 
 ## How it generates code
 
-The output is built as a syntax tree of the target language and printed by that language's printer. There is no string templating and no regex anywhere in the generator.
+The migration applies the following rules to generated Rust.
 
 | Concern | Choice |
 | --- | --- |
