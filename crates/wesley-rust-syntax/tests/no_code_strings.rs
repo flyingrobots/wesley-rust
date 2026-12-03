@@ -6,6 +6,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use proc_macro2::{Delimiter, TokenStream, TokenTree};
+use quote::ToTokens;
+use syn::{Item, Meta};
 
 /// Text that only appears in a string literal when the string is code.
 const CODE_MARKERS: &[&str] = &["pub struct", "pub enum", "fn ", "impl ", "#[", "#![", "=>"];
@@ -51,21 +53,38 @@ fn code_strings(tokens: TokenStream) -> Vec<String> {
     found
 }
 
+fn production_tokens(source: &str) -> TokenStream {
+    let mut file = syn::parse_file(source).expect("source should parse");
+    file.items.retain(|item| {
+        let Item::Mod(module) = item else {
+            return true;
+        };
+        !module.attrs.iter().any(|attribute| {
+            matches!(&attribute.meta, Meta::List(meta) if meta.path.is_ident("cfg")
+                && syn::parse2::<syn::Ident>(meta.tokens.clone()).is_ok_and(|name| name == "test"))
+        })
+    });
+    file.into_token_stream()
+}
+
 #[test]
 fn no_source_file_builds_rust_from_a_string() {
+    let syntax_root = Path::new(env!("CARGO_MANIFEST_DIR"));
+    let emitter_root = syntax_root.join("../wesley-emit-rust/src");
     let mut files = Vec::new();
-    rust_files(
-        &Path::new(env!("CARGO_MANIFEST_DIR")).join("src"),
-        &mut files,
-    );
+    rust_files(&syntax_root.join("src"), &mut files);
+    // A crates.io install of the syntax library has no workspace sibling.
+    if emitter_root.is_dir() {
+        rust_files(&emitter_root, &mut files);
+    }
     assert!(!files.is_empty(), "src/ should hold Rust files");
 
     for file in files {
+        if file == emitter_root.join("tests.rs") {
+            continue;
+        }
         let source = fs::read_to_string(&file).expect("source should read");
-        let tokens = source
-            .parse::<TokenStream>()
-            .expect("source should tokenize");
-        let found = code_strings(tokens);
+        let found = code_strings(production_tokens(&source));
         assert!(
             found.is_empty(),
             "{} builds Rust from strings: {found:?}",
@@ -80,9 +99,10 @@ fn the_guard_finds_code_in_a_string_and_ignores_doc_comments() {
         "/// pub struct Documented;\n",
         "fn build() -> String { String::from(\"pub struct Generated;\") }\n",
         "fn harmless() -> &'static str { \"a plain message\" }\n",
+        "#[cfg(test)] mod fixture { const SRC: &str = \"pub struct Expected;\"; }\n",
     );
-    let tokens = sample
-        .parse::<TokenStream>()
-        .expect("sample should tokenize");
-    assert_eq!(code_strings(tokens), ["pub struct Generated;"]);
+    assert_eq!(
+        code_strings(production_tokens(sample)),
+        ["pub struct Generated;"]
+    );
 }
