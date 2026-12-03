@@ -1030,7 +1030,10 @@ dependencies = [
 name = "wesley-rust-web"
 version = "0.0.0"
 dependencies = [
+ "serde_json",
  "wasm-bindgen",
+ "wesley-emit-rust",
+ "wesley-ir",
 ]
 
 [[package]]

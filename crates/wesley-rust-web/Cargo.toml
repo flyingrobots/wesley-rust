@@ -11,4 +11,7 @@ description = "Browser binding for the standalone Wesley Rust model emitter"
 crate-type = ["cdylib"]
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+serde_json = "1.0"
 wasm-bindgen = "=0.2.130"
+wesley-emit-rust = { path = "../wesley-emit-rust" }
+wesley-ir = "=0.4.0-alpha.2"
