@@ -26,9 +26,10 @@ write Rust source directly or `--schema` to inspect the output schema.
 ## Status
 
 `crates/wesley-emit-rust` comes from Wesley 0.3.0-alpha.4 at `bfff0f9a`. The
-models and library operation bindings are built with `syn` and formatted by
-`prettyplease`. [Issue #1](https://github.com/flyingrobots/wesley-rust/issues/1)
-also tracks converting the little-endian binary codec generator to syntax trees.
+models, library operation bindings and little-endian binary codecs are built
+with `syn` and formatted by `prettyplease`. See
+[issue #1](https://github.com/flyingrobots/wesley-rust/issues/1) for the
+external target migration.
 
 `crates/wesley-rust-syntax` is the generic Rust syntax tooling that this emitter and other generating programs (such as wesley-parley) build on: naming (`type_name`, `field_name`, `variant_name`), raw-aware identifiers, `///` and `//!` doc attributes, `print_file` over `prettyplease`, and deterministic name de-duplication. It understands no schema and builds no code from strings. The emitter already takes its names from it. See [its README](crates/wesley-rust-syntax/README.md).
 

@@ -14,6 +14,9 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - The emitter uses `wesley-ir` 0.4.0-alpha.2. The model and operation binding
   printer uses `syn` and `prettyplease`, which indent fields and adjust blank
   lines while preserving the generated types and wire names.
+- The little-endian binary codec printer also uses `syn` and `prettyplease`.
+  Rust output wraps long signatures, calls and closures and adjusts blank
+  lines. The prior codec fixture renders identically through the new formatter.
 
 ### Removed
 
