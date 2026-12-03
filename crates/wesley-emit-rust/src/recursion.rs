@@ -13,7 +13,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use wesley_core::{TypeKind, TypeReference, WesleyIR};
+use wesley_ir::{TypeKind, TypeReference, WesleyIR};
 
 /// The by-value edges of `ir` that lie on a cycle, as
 /// `(holder type name, field or union member name)` in source names.

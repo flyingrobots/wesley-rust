@@ -1,10 +1,10 @@
 use std::io::Write;
+use std::path::Path;
 use std::process::{Command, Stdio};
 
 #[test]
 fn standalone_rust_target_reads_published_ir_from_stdin() {
-    let executable = option_env!("CARGO_BIN_EXE_wesley-rust")
-        .expect("Cargo must build the standalone Wesley Rust target");
+    let executable = env!("CARGO_BIN_EXE_wesley-rust");
     let mut child = Command::new(executable)
         .arg("--human")
         .stdin(Stdio::piped())
@@ -38,4 +38,36 @@ fn standalone_rust_target_reads_published_ir_from_stdin() {
         .fields
         .iter()
         .any(|field| { field.ident.as_ref().is_some_and(|name| name == "greeting") }));
+}
+
+#[test]
+fn standalone_rust_target_emits_one_deterministic_json_record_by_default() {
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/plain-query.json");
+    let run = || {
+        let output = Command::new(env!("CARGO_BIN_EXE_wesley-rust"))
+            .arg(&fixture)
+            .output()
+            .expect("standalone emitter should run");
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(output.stderr.is_empty());
+        output.stdout
+    };
+
+    let first = run();
+    assert_eq!(first, run());
+    let stdout = String::from_utf8(first).expect("output should be UTF-8");
+    assert!(stdout.ends_with('\n'));
+    assert_eq!(stdout.lines().count(), 1);
+    let record: serde_json::Value = serde_json::from_str(&stdout).expect("output should be JSON");
+    assert_eq!(record["_schema"]["id"], "wesley-rust.cli");
+    assert_eq!(record["_schema"]["version"], "1.0.0");
+    assert_eq!(record["kind"], "result");
+    let source = record["value"]
+        .as_str()
+        .expect("the record should carry generated Rust");
+    syn::parse_file(source).expect("generated Rust should parse");
 }

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flyingrobots.dev/wesley-rust/schemas/cli/1.0.0",
+  "title": "Wesley Rust target output",
+  "type": "object",
+  "required": ["_schema", "kind", "value"],
+  "additionalProperties": false,
+  "properties": {
+    "_schema": {
+      "const": { "id": "wesley-rust.cli", "version": "1.0.0" }
+    },
+    "kind": { "enum": ["result", "help", "schema", "error"] },
+    "value": {}
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "kind": { "const": "schema" } } },
+      "then": { "properties": { "value": { "type": "object" } } },
+      "else": { "properties": { "value": { "type": "string" } } }
+    }
+  ]
+}

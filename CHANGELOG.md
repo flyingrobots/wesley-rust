@@ -4,6 +4,22 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## Unreleased
 
+### Added
+
+- `wesley-rust` reads released Wesley IR from standard input or a file. It
+  emits Rust models in JSON Lines by default and as Rust source with `--human`.
+
+### Changed
+
+- The emitter uses `wesley-ir` 0.4.0-alpha.2. The model and operation binding
+  printer uses `syn` and `prettyplease`, which indent fields and adjust blank
+  lines while preserving the generated types and wire names.
+
+### Removed
+
+- The generic emitter no longer generates Weslaw validators or emits Weslaw
+  provenance. Domain-specific targets own those behaviors.
+
 ## [0.1.0-alpha.1] - 2026-11-26
 
 The first release from this repository publishes `wesley-rust-syntax` 0.1.0-alpha.1 to crates.io. `wesley-emit-rust` is not published from here: crates.io already has its 0.3.0-alpha.4 from flyingrobots/wesley, and its next release belongs to Wesley's major-version change (flyingrobots/wesley#882).

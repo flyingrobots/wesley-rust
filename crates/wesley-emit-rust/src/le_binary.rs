@@ -17,8 +17,9 @@
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
-use wesley_core::{SchemaOperation, WesleyIR};
+use wesley_core::SchemaOperation;
 use wesley_emit_codec::{plan, CodecDef, CodecOp, FieldPlan, ScalarKind};
+use wesley_ir::WesleyIR;
 
 use crate::names::Names;
 use crate::operation_scope_name;
@@ -328,9 +329,8 @@ fn deref_copy(expr: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use wesley_core::{
-        Field, OperationType, TypeDefinition, TypeKind, TypeListWrapper, TypeReference,
-    };
+    use wesley_core::OperationType;
+    use wesley_ir::{Field, TypeDefinition, TypeKind, TypeListWrapper, TypeReference};
 
     fn scalar(base: &str, nullable: bool) -> TypeReference {
         TypeReference {
@@ -388,6 +388,8 @@ mod tests {
         let ir = WesleyIR {
             version: "1.0.0".to_string(),
             metadata: None,
+            directive_definitions: Vec::new(),
+            enum_value_directives: Default::default(),
             types,
         };
         emit_le_binary_rust(&ir, &[], DEFAULT_CODEC_IMPORT)
@@ -544,6 +546,8 @@ mod tests {
         let ir = WesleyIR {
             version: "1.0.0".to_string(),
             metadata: None,
+            directive_definitions: Vec::new(),
+            enum_value_directives: Default::default(),
             types: vec![mutation],
         };
         let operations = [make_operation("Mutation")];

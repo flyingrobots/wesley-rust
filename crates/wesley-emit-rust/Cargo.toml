@@ -16,14 +16,21 @@ categories = ["compilers"]
 # repository's release workflow can only ever publish wesley-rust-syntax.
 publish = false
 
+[[bin]]
+name = "wesley-rust"
+path = "src/main.rs"
+
 [dependencies]
 serde_json = "1.0"
-wesley-core = "=0.3.0-alpha.4"
-wesley-emit-codec = "=0.3.0-alpha.4"
+wesley-core = { version = "=0.4.0-alpha.2", default-features = false }
+wesley-ir = "=0.4.0-alpha.2"
+wesley-emit-codec = "=0.4.0-alpha.2"
+syn = { version = "2.0", features = ["full"] }
+quote = "1.0"
+proc-macro2 = "1.0"
 # The version is pinned exactly as well as the path, so that a later publish
 # of the emitter depends on the released wesley-rust-syntax.
 wesley-rust-syntax = { path = "../wesley-rust-syntax", version = "=0.1.0-alpha.1" }
 
 [dev-dependencies]
 pretty_assertions = "1.4"
-syn = { version = "2.0", features = ["full"] }

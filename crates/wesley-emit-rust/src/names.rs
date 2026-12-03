@@ -16,7 +16,8 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use wesley_core::{SchemaOperation, TypeKind, WesleyIR};
+use wesley_core::SchemaOperation;
+use wesley_ir::{TypeKind, WesleyIR};
 use wesley_rust_syntax::unique_names;
 
 use crate::{
