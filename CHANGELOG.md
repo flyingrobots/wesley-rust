@@ -21,7 +21,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
   lines while preserving the generated types and wire names.
 - The little-endian binary codec printer also uses `syn` and `prettyplease`.
   Rust output wraps long signatures, calls and closures and adjusts blank
-  lines. The prior codec fixture renders identically through the new formatter.
+  lines. Codec calls pass an encoder directly when its argument type matches
+  the callback, leaving the binary wire format unchanged.
 
 ### Removed
 

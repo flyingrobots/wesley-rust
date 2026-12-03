@@ -301,8 +301,9 @@ fn render_struct(
     }
     for field in fields {
         let member = ident(&names.field_name(&model_name, &field.name));
-        let write = encode_op(parse_quote!(&value.#member), &field.op, names);
-        let read = decode_op(&field.op, boxed_fields.contains(field.name.as_str()), names);
+        let boxed = boxed_fields.contains(field.name.as_str());
+        let write = encode_op(parse_quote!(&value.#member), &field.op, boxed, names);
+        let read = decode_op(&field.op, boxed, names);
         encode.push(parse_quote!(#write;));
         decode.push(parse_quote!(#member: #read?));
     }
@@ -322,15 +323,15 @@ fn render_struct(
     ]
 }
 
-fn encode_op(value: Expr, op: &CodecOp, names: &Names) -> Expr {
+fn encode_op(value: Expr, op: &CodecOp, boxed: bool, names: &Names) -> Expr {
     match op {
         CodecOp::Option(inner) => {
-            let write = encode_op(parse_quote!(x), inner, names);
-            parse_quote!(writer.write_option(#value, |writer, x| #write))
+            let write = encode_callback(inner, boxed, names);
+            parse_quote!(writer.write_option(#value, #write))
         }
         CodecOp::List(inner) => {
-            let write = encode_op(parse_quote!(x), inner, names);
-            parse_quote!(writer.write_list(#value, |writer, x| #write))
+            let write = encode_callback(inner, false, names);
+            parse_quote!(writer.write_list(#value, #write))
         }
         CodecOp::Scalar(ScalarKind::Bool) => {
             let scalar = copy_value(value);
@@ -351,6 +352,16 @@ fn encode_op(value: Expr, op: &CodecOp, names: &Names) -> Expr {
             parse_quote!(#encode(writer, #value))
         }
     }
+}
+
+fn encode_callback(op: &CodecOp, boxed: bool, names: &Names) -> Expr {
+    // A boxed field needs the closure for the &Box<T> to &T coercion.
+    if let (CodecOp::Named(name), false) = (op, boxed) {
+        let encode = format_ident!("enc_{}", names.codec_function(name));
+        return parse_quote!(#encode);
+    }
+    let write = encode_op(parse_quote!(x), op, boxed, names);
+    parse_quote!(|writer, x| #write)
 }
 
 fn decode_op(op: &CodecOp, boxed: bool, names: &Names) -> Expr {
@@ -546,7 +557,7 @@ mod tests {
         assert!(rust.contains("writer.write_i32_le(value.count);"), "{rust}");
         // nullable enum -> write_option wrapping the enum encoder
         assert!(
-            rust.contains("writer.write_option(&value.color, |writer, x| enc_color(writer, x));"),
+            rust.contains("writer.write_option(&value.color, enc_color);"),
             "{rust}"
         );
         // required list of String! -> write_list, element borrowed

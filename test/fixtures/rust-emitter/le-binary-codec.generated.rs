@@ -113,7 +113,7 @@ fn enc_make_widget_input(writer: &mut Writer, value: &MakeWidgetInput) {
     writer.write_i32_le(value.count);
     writer.write_f32_le(value.ratio as f32);
     writer.write_bool(value.enabled);
-    writer.write_option(&value.color, |writer, x| enc_color(writer, x));
+    writer.write_option(&value.color, enc_color);
     enc_solo(writer, &value.solo);
     writer.write_list(&value.tags, |writer, x| writer.write_string(x));
     writer
