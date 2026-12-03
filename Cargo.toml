@@ -1,3 +1,7 @@
 [workspace]
-members = ["crates/wesley-emit-rust", "crates/wesley-rust-syntax"]
+members = [
+    "crates/wesley-emit-codec",
+    "crates/wesley-emit-rust",
+    "crates/wesley-rust-syntax",
+]
 resolver = "2"

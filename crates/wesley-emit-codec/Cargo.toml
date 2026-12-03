@@ -1,0 +1,52 @@
+[package]
+name = "wesley-emit-codec"
+version = "0.4.0-alpha.2"
+edition = "2024"
+rust-version = "1.88"
+publish = false
+license = "Apache-2.0"
+description = "Language-neutral LE-binary codec plan lowered from Wesley L1 IR, used by the standalone Rust codec emitter."
+readme = "README.md"
+repository = "https://github.com/flyingrobots/wesley-rust"
+homepage = "https://github.com/flyingrobots/wesley-rust#readme"
+documentation = "https://docs.rs/wesley-emit-codec"
+keywords = ["graphql", "compiler", "codec", "codegen"]
+categories = ["compilers"]
+
+[dependencies]
+wesley-core = { version = "=0.4.0-alpha.2", default-features = false }
+
+[lints.rust]
+missing_docs = "deny"
+rust_2018_idioms = { level = "deny", priority = -1 }
+unreachable_pub = "deny"
+unsafe_code = "forbid"
+unexpected_cfgs = "deny"
+unused_must_use = "deny"
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+allow_attributes_without_reason = "deny"
+as_conversions = "deny"
+cast_abs_to_unsigned = "deny"
+cast_enum_constructor = "deny"
+cast_enum_truncation = "deny"
+cast_lossless = "deny"
+cast_nan_to_int = "deny"
+cast_possible_truncation = "deny"
+cast_possible_wrap = "deny"
+cast_precision_loss = "deny"
+cast_ptr_alignment = "deny"
+cast_sign_loss = "deny"
+cast_slice_different_sizes = "deny"
+cast_slice_from_raw_parts = "deny"
+clone_on_ref_ptr = "deny"
+dbg_macro = "deny"
+enum_glob_use = "deny"
+mem_forget = "deny"
+missing_errors_doc = "deny"
+missing_panics_doc = "deny"
+todo = "deny"
+undocumented_unsafe_blocks = "deny"
+unimplemented = "deny"
+unreachable = "deny"
