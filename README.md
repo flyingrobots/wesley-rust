@@ -23,6 +23,20 @@ Pass an IR file as a positional argument to read from disk. The default output
 is one JSON Lines record containing the generated source. Use `--human` to
 write Rust source directly or `--schema` to inspect the output schema.
 
+For request structs and response aliases, save the operation listing from the
+same schema and pass it with `--operations`. This supplies the names of custom
+query, mutation and subscription roots.
+
+```sh
+wesley schema lower --schema schema.graphql --json --human > schema.ir.json
+wesley schema operations --schema schema.graphql --json --human > schema.operations.json
+target/debug/wesley-rust --human --operations schema.operations.json schema.ir.json > models.rs
+target/debug/wesley-rust --human --le-binary --operations schema.operations.json schema.ir.json > codecs.rs
+```
+
+Include the codecs in a module that can see the generated models. The codec
+runtime must provide `CodecError`, `Reader` and `Writer` in `crate::codec`.
+
 ## Status
 
 `crates/wesley-emit-rust` comes from Wesley 0.3.0-alpha.4 at `bfff0f9a`. The

@@ -8,6 +8,9 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 - `wesley-rust` reads released Wesley IR from standard input or a file. It
   emits Rust models in JSON Lines by default and as Rust source with `--human`.
+- Pass `--operations` with Wesley's operation listing to generate bindings
+  for standard or custom operation roots. Pass `--le-binary` to emit codecs
+  for the same IR and operation listing.
 
 ### Changed
 

@@ -8,17 +8,29 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use serde_json::{json, Value};
-use wesley_emit_rust::emit_rust;
+use wesley_core::SchemaOperation;
+use wesley_emit_rust::{
+    emit_le_binary_rust, emit_rust_with_operations, LE_BINARY_RUST_DEFAULT_CODEC_IMPORT,
+};
 use wesley_ir::WesleyIR;
 
-const HELP: &str = "Usage: wesley-rust [--human | --humanize] [IR_FILE | -]\n\
-Read Wesley IR from a file or standard input and emit Rust model declarations.\n\
-Use --schema for the JSON Lines output schema.\n";
+const HELP: &str = "Usage: wesley-rust [OPTIONS] [IR_FILE | -]\n\
+Read Wesley IR and emit Rust models.\n\
+  --operations FILE  Read the separate Wesley operation listing for bindings\n\
+  --le-binary        Emit little-endian binary codecs instead of models\n\
+  --human            Print Rust source directly (alias: --humanize)\n\
+  --schema           Print the JSON Lines output schema\n";
 const SCHEMA: &str = include_str!("../schemas/cli.json");
 
-enum Input {
-    Stdin,
-    File(PathBuf),
+#[derive(Default)]
+struct Generate {
+    ir: Option<PathBuf>,
+    operations: Option<PathBuf>,
+    le_binary: bool,
+}
+
+enum Command {
+    Generate(Generate),
     Help,
     Schema,
 }
@@ -60,25 +72,10 @@ fn main() -> ExitCode {
     let human = args
         .iter()
         .any(|arg| arg == "--human" || arg == "--humanize");
-    let mut remaining = args
+    let remaining = args
         .into_iter()
         .filter(|arg| arg != "--human" && arg != "--humanize");
-
-    let result = if let Some(arg) = remaining.next() {
-        if remaining.next().is_some() {
-            Err(String::from("Expected at most one IR input path"))
-        } else {
-            match arg.to_str() {
-                Some("--help" | "-h") => run(Input::Help),
-                Some("--schema") => run(Input::Schema),
-                Some("-") => run(Input::Stdin),
-                Some(arg) if arg.starts_with('-') => Err(format!("Unknown option {arg}")),
-                _ => run(Input::File(arg.into())),
-            }
-        }
-    } else {
-        run(Input::Stdin)
-    };
+    let result = parse(remaining).and_then(run);
 
     match result {
         Ok(output) => match output.write(&mut io::stdout().lock(), human) {
@@ -94,18 +91,41 @@ fn fail(error: String, human: bool) -> ExitCode {
     ExitCode::FAILURE
 }
 
-fn run(input: Input) -> Result<Output, String> {
-    let ir: WesleyIR = match input {
-        Input::Stdin => serde_json::from_reader(io::stdin().lock())
-            .map_err(|error| format!("Read IR from standard input: {error}"))?,
-        Input::File(path) => {
-            let file = File::open(&path)
-                .map_err(|error| format!("Open IR file {}: {error}", path.display()))?;
-            serde_json::from_reader(io::BufReader::new(file))
-                .map_err(|error| format!("Read IR file {}: {error}", path.display()))?
+fn parse(mut args: impl Iterator<Item = std::ffi::OsString>) -> Result<Command, String> {
+    let mut generate = Generate::default();
+    while let Some(arg) = args.next() {
+        match arg.to_str() {
+            Some("--help" | "-h") => return Ok(Command::Help),
+            Some("--schema") => return Ok(Command::Schema),
+            Some("--operations") => {
+                if generate.operations.is_some() {
+                    return Err("--operations may be passed once".to_owned());
+                }
+                let path = args
+                    .next()
+                    .filter(|next| !next.to_string_lossy().starts_with('-'))
+                    .ok_or("--operations requires a file path")?;
+                generate.operations = Some(path.into());
+            }
+            Some("--le-binary") => generate.le_binary = true,
+            Some(arg) if arg.starts_with('-') && arg != "-" => {
+                return Err(format!("Unknown option {arg}"));
+            }
+            _ => {
+                if generate.ir.replace(arg.into()).is_some() {
+                    return Err("Expected at most one IR input path".to_owned());
+                }
+            }
         }
-        Input::Help => return Ok(Output::text("help", HELP.to_owned())),
-        Input::Schema => {
+    }
+    Ok(Command::Generate(generate))
+}
+
+fn run(command: Command) -> Result<Output, String> {
+    let generate = match command {
+        Command::Generate(generate) => generate,
+        Command::Help => return Ok(Output::text("help", HELP.to_owned())),
+        Command::Schema => {
             let value = serde_json::from_str(SCHEMA).map_err(|error| error.to_string())?;
             return Ok(Output {
                 kind: "schema",
@@ -114,7 +134,33 @@ fn run(input: Input) -> Result<Output, String> {
             });
         }
     };
+    let ir: WesleyIR = match generate.ir.as_deref() {
+        Some(path) if path != std::path::Path::new("-") => read_json_file(path, "IR")?,
+        _ => serde_json::from_reader(io::stdin().lock())
+            .map_err(|error| format!("Read IR from standard input: {error}"))?,
+    };
     ir.ensure_supported_version()
         .map_err(|error| error.to_string())?;
-    Ok(Output::text("result", emit_rust(&ir)))
+    let operations: Vec<SchemaOperation> = generate
+        .operations
+        .as_deref()
+        .map(|path| read_json_file(path, "operation listing"))
+        .transpose()?
+        .unwrap_or_default();
+    let source = if generate.le_binary {
+        emit_le_binary_rust(&ir, &operations, LE_BINARY_RUST_DEFAULT_CODEC_IMPORT)
+    } else {
+        emit_rust_with_operations(&ir, &operations)
+    };
+    Ok(Output::text("result", source))
+}
+
+fn read_json_file<T: serde::de::DeserializeOwned>(
+    path: &std::path::Path,
+    label: &str,
+) -> Result<T, String> {
+    let file = File::open(path)
+        .map_err(|error| format!("Open {label} file {}: {error}", path.display()))?;
+    serde_json::from_reader(io::BufReader::new(file))
+        .map_err(|error| format!("Read {label} file {}: {error}", path.display()))
 }
