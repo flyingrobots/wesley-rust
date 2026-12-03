@@ -3,5 +3,6 @@ members = [
     "crates/wesley-emit-codec",
     "crates/wesley-emit-rust",
     "crates/wesley-rust-syntax",
+    "crates/wesley-rust-web",
 ]
 resolver = "2"
