@@ -36,4 +36,12 @@ wesley-rust-syntax = { path = "../wesley-rust-syntax", version = "=0.1.0-alpha.1
 [dev-dependencies]
 jsonschema = { version = "0.63", default-features = false }
 pretty_assertions = "1.4"
+prettyplease = "0.2"
+# The parity check rewrites syntax trees in place, which needs `visit-mut`.
+syn = { version = "2.0", features = ["full", "visit-mut"] }
 tempfile = "3"
+# Wesley's built-in Rust emitters at one pinned commit, for the parity check in
+# tests/builtin_parity/. Both crates name the same commit: the check also
+# reads its GraphQL fixtures from that checkout.
+wesley-builtin-core = { package = "wesley-core", git = "https://github.com/flyingrobots/wesley", rev = "713a6cd0eee2cf7679d3d77de7baad80008f1822", default-features = false }
+wesley-builtin-emit-rust = { package = "wesley-emit-rust", git = "https://github.com/flyingrobots/wesley", rev = "713a6cd0eee2cf7679d3d77de7baad80008f1822" }

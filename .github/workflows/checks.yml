@@ -54,7 +54,7 @@ jobs:
         run: |
           cargo clippy --locked --target wasm32-unknown-unknown -p wesley-rust-web -- -D warnings
           cargo build --locked --release --target wasm32-unknown-unknown -p wesley-rust-web
-          cargo build --locked -p wesley-emit-rust --bin wesley-rust
+          cargo build --locked --bin wesley-rust
       - name: Verify generated bindings against the standalone CLI
         run: |
           cargo install wasm-bindgen-cli --locked --version 0.2.130 --root "$RUNNER_TEMP/wasm-bindgen"
