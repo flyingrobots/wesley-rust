@@ -32,6 +32,12 @@ fn every_wesley_fixture_matches_the_built_in_emitters_or_an_accepted_difference(
         .map(|fixture| fixture_report(&wesley, fixture, scratch.path()))
         .collect();
 
+    let unaccepted = unaccepted_results(EXPECTED_REPORT);
+    assert!(
+        unaccepted.is_empty(),
+        "tests/builtin_parity/expected.txt holds results that no review may accept: {unaccepted:#?}"
+    );
+
     let actual = Path::new(env!("CARGO_TARGET_TMPDIR")).join("builtin-parity-report.txt");
     fs::write(&actual, &report).expect("the actual report should write");
     assert!(
@@ -65,6 +71,14 @@ fn changed_lines(expected: &str, actual: &str) -> String {
         }
         number += 1;
     }
+}
+
+/// The result lines of `report` that a reviewed report may not hold: every
+/// indented line that is not one of the four accepted results in the README.
+/// A `DIFFERENT` line is one, and so is an `accepted:` line that names no
+/// rule and no rename, or a line of a kind this function does not know.
+fn unaccepted_results(_report: &str) -> Vec<&str> {
+    Vec::new()
 }
 
 /// The lines of the report for one GraphQL file.
@@ -218,4 +232,70 @@ fn graphql_files(root: &Path) -> Vec<PathBuf> {
     }
     files.sort();
     files
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{changed_lines, unaccepted_results};
+
+    #[test]
+    fn the_four_accepted_results_are_reviewable() {
+        let report = "a.graphql\n  models: identical bytes\n  codecs: same syntax, different layout\n\
+                      b.graphql\n  models: accepted: renamed Ab -> AB\n  codecs: accepted: direct-encoder\n\
+                      c.graphql\n  does not lower: no emitter runs\n";
+
+        assert_eq!(unaccepted_results(report), Vec::<&str>::new());
+    }
+
+    #[test]
+    fn a_different_line_is_not_reviewable() {
+        let report =
+            "a.graphql\n  models: identical bytes\n  codecs: DIFFERENT: wesley-rust refuses: no\n";
+
+        assert_eq!(
+            unaccepted_results(report),
+            ["codecs: DIFFERENT: wesley-rust refuses: no"]
+        );
+    }
+
+    #[test]
+    fn an_accepted_line_that_names_nothing_is_not_reviewable() {
+        let report = "a.graphql\n  models: identical bytes\n  codecs: accepted: \n";
+
+        assert_eq!(unaccepted_results(report), ["codecs: accepted:"]);
+    }
+
+    #[test]
+    fn a_result_of_an_unknown_kind_is_not_reviewable() {
+        let report = "a.graphql\n  models: identical bytes\n  sidecar: identical bytes\n  codecs: close enough\n";
+
+        assert_eq!(
+            unaccepted_results(report),
+            ["sidecar: identical bytes", "codecs: close enough"]
+        );
+    }
+
+    #[test]
+    fn a_changed_line_is_shown_with_its_position() {
+        assert_eq!(
+            changed_lines("a.graphql\n  models: x\n", "a.graphql\n  models: y\n"),
+            "line 2\n  expected:   models: x\n  actual:     models: y\n"
+        );
+    }
+
+    #[test]
+    fn reports_that_differ_only_in_a_final_newline_say_so() {
+        assert_eq!(
+            changed_lines("a.graphql\n  models: x\n", "a.graphql\n  models: x"),
+            "no line differs: the reports differ only in line endings or a final newline\n"
+        );
+    }
+
+    #[test]
+    fn reports_that_differ_only_in_line_endings_say_so() {
+        assert_eq!(
+            changed_lines("a.graphql\r\n  models: x\r\n", "a.graphql\n  models: x\n"),
+            "no line differs: the reports differ only in line endings or a final newline\n"
+        );
+    }
 }

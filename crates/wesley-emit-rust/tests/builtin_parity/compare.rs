@@ -645,9 +645,50 @@ mod tests {
         assert_eq!(
             compare(&builtin, &external, &models),
             accepted(
-                &[],
+                &["model-renames"],
                 &[("encode_querycli_request", "encode_query_cli_request")]
             )
+        );
+    }
+
+    #[test]
+    fn a_codec_that_differs_only_by_its_models_renames_names_that() {
+        let builtin =
+            source("pub fn encode_request(value: &QuerycliRequest) -> Vec<u8> { Vec::new() }\n");
+        let external =
+            source("pub fn encode_request(value: &QueryCliRequest) -> Vec<u8> { Vec::new() }\n");
+        let models = [("QuerycliRequest".to_owned(), "QueryCliRequest".to_owned())];
+
+        assert_eq!(
+            compare(&builtin, &external, &models),
+            accepted(&["model-renames"], &[])
+        );
+    }
+
+    #[test]
+    fn a_model_rename_the_codec_does_not_use_is_not_named() {
+        let builtin = source(
+            "fn enc_user(writer: &mut Writer, value: &User) { writer.write_option(&value.at, |writer, x| enc_date(writer, x)); }\n",
+        );
+        let external = source(
+            "fn enc_user(writer: &mut Writer, value: &User) { writer.write_option(&value.at, enc_date); }\n",
+        );
+        let models = [("QuerycliRequest".to_owned(), "QueryCliRequest".to_owned())];
+
+        assert_eq!(
+            compare(&builtin, &external, &models),
+            accepted(&["direct-encoder"], &[])
+        );
+    }
+
+    #[test]
+    fn a_custom_scalar_codec_named_only_in_a_doc_comment_is_named() {
+        let builtin = source("/// Supply `enc_u_u_i_d` yourself.\npub struct User {}\n");
+        let external = source("/// Supply `enc_uuid` yourself.\npub struct User {}\n");
+
+        assert_eq!(
+            compare(&builtin, &external, &[]),
+            accepted(&["scalar-codec-names"], &[])
         );
     }
 
