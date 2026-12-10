@@ -261,7 +261,7 @@ fn operations_requires_its_own_path_before_human_mode() {
 }
 
 #[test]
-fn codecs_reject_non_null_defaulted_operation_arguments() {
+fn codecs_accept_non_null_defaulted_operation_arguments() {
     let dir = tempfile::tempdir().expect("fixture directory should create");
     let ir_path = dir.path().join("schema.ir.json");
     let operations_path = dir.path().join("schema.operations.json");
@@ -291,13 +291,23 @@ fn codecs_reject_non_null_defaulted_operation_arguments() {
     let models = run(&["--human"]);
     assert!(models.status.success(), "{:?}", models.stderr);
     let codecs = run(&["--le-binary"]);
-    assert!(!codecs.status.success());
-    assert!(codecs.stdout.is_empty());
-    let records = json_lines(&codecs.stderr);
+    assert!(
+        codecs.status.success(),
+        "{}",
+        String::from_utf8_lossy(&codecs.stderr)
+    );
+    assert!(codecs.stderr.is_empty());
+    let records = json_lines(&codecs.stdout);
     assert_eq!(records.len(), 1);
-    assert_eq!(records[0]["kind"], "error");
-    let message = records[0]["value"]
+    assert_eq!(records[0]["kind"], "result");
+    let source = records[0]["value"]
         .as_str()
-        .expect("error value should be a string");
-    assert!(message.contains("items(limit:)"), "{message}");
+        .expect("the record should carry generated Rust");
+    let file = syn::parse_file(source).expect("generated codecs should parse");
+    assert!(
+        file.items.iter().any(
+            |item| matches!(item, syn::Item::Fn(item) if item.sig.ident == "encode_query_items_request")
+        ),
+        "{source}"
+    );
 }

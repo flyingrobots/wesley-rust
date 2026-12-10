@@ -49,6 +49,42 @@ fn every_wesley_fixture_matches_the_built_in_emitters_or_an_accepted_difference(
     );
 }
 
+/// No `.graphql` file in the pinned Wesley has an operation argument that is
+/// non-null with a default. This is the schema that Wesley's own test of such
+/// arguments writes inline, in `crates/wesley-bin/tests/le_binary_defaulted_args.rs`
+/// at the pinned commit (flyingrobots/wesley-rust#17).
+const DEFAULTED_ARGUMENTS_SCHEMA: &str = r#"
+enum SortOrder {
+  ASC
+  DESC
+}
+
+type Query {
+  items(
+    requiredId: ID!
+    limit: Int! = 10
+    sort: SortOrder! = ASC
+    filter: String = "active"
+  ): [String!]!
+}
+"#;
+
+#[test]
+fn defaulted_non_null_arguments_match_the_built_in_emitters() {
+    let scratch = tempfile::tempdir().expect("scratch directory should create");
+
+    let report = schema_report(
+        "defaulted-arguments",
+        DEFAULTED_ARGUMENTS_SCHEMA,
+        scratch.path(),
+    );
+
+    assert_eq!(
+        report,
+        "defaulted-arguments\n  models: same syntax, different layout\n  codecs: identical bytes\n"
+    );
+}
+
 /// Each report line that differs from the line at the same position in
 /// `expected`, so that a failure in CI shows what changed without the report
 /// file. After a file is added or removed, later lines are compared out of
@@ -121,11 +157,16 @@ fn fixture_report(wesley: &Path, fixture: &Path, scratch: &Path) -> String {
         .collect::<Vec<_>>()
         .join("/");
     let sdl = fs::read_to_string(fixture).expect("fixture should be UTF-8");
-    let Ok(ir) = lower_schema_sdl(&sdl) else {
+    schema_report(&name, &sdl, scratch)
+}
+
+/// The lines of the report for one schema, named `name` in the report.
+fn schema_report(name: &str, sdl: &str, scratch: &Path) -> String {
+    let Ok(ir) = lower_schema_sdl(sdl) else {
         return format!("{name}\n  does not lower: no emitter runs\n");
     };
     let operations =
-        list_schema_operations_sdl(&sdl).expect("a schema that lowers should list its operations");
+        list_schema_operations_sdl(sdl).expect("a schema that lowers should list its operations");
 
     let directory = scratch.join(name.replace('/', "_"));
     fs::create_dir(&directory).expect("fixture scratch directory should create");

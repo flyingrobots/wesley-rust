@@ -288,4 +288,55 @@ mod tests {
             CodecDef::Operation { .. }
         ));
     }
+
+    // Oracle: flyingrobots/wesley#985 and Wesley's planner at 713a6cd0. A caller
+    // may omit an argument that has a default, so it is optional on the wire
+    // whatever its GraphQL nullability; an argument without one is not.
+    #[test]
+    fn defaulted_operation_arguments_are_planned_as_options() {
+        let sdl = r#"
+            enum SortOrder {
+              ASC
+              DESC
+            }
+
+            type Query {
+              items(
+                requiredId: ID!
+                limit: Int! = 10
+                sort: SortOrder! = ASC
+                filter: String = "active"
+              ): [String!]!
+            }
+        "#;
+        let ir = lower_schema_sdl(sdl).expect("schema lowers");
+        let ops = list_schema_operations_sdl(sdl).expect("operations enumerable");
+        let defs = plan(&ir, &ops);
+
+        let CodecDef::Operation { fields, .. } = named(&defs, "items") else {
+            panic!("items is an operation");
+        };
+        let ops: Vec<(&str, CodecOp)> = fields
+            .iter()
+            .map(|field| (field.name.as_str(), field.op.clone()))
+            .collect();
+        assert_eq!(
+            ops,
+            [
+                ("requiredId", CodecOp::Scalar(ScalarKind::String)),
+                (
+                    "limit",
+                    CodecOp::Option(Box::new(CodecOp::Scalar(ScalarKind::Int)))
+                ),
+                (
+                    "sort",
+                    CodecOp::Option(Box::new(CodecOp::Named("SortOrder".to_string())))
+                ),
+                (
+                    "filter",
+                    CodecOp::Option(Box::new(CodecOp::Scalar(ScalarKind::String)))
+                ),
+            ]
+        );
+    }
 }
