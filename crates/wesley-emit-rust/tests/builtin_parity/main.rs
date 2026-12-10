@@ -43,22 +43,28 @@ fn every_wesley_fixture_matches_the_built_in_emitters_or_an_accepted_difference(
     );
 }
 
-/// The lines of `actual` that `expected` lacks, and the reverse, so that a
-/// failure in CI shows what changed without the report file.
+/// Each report line that differs from the line at the same position in
+/// `expected`, so that a failure in CI shows what changed without the report
+/// file. A report with a file added or removed differs from there to its end.
 fn changed_lines(expected: &str, actual: &str) -> String {
-    let only_in = |these: &str, those: &str, mark: &str| {
-        let those: Vec<&str> = those.lines().collect();
-        these
-            .lines()
-            .filter(|line| !those.contains(line))
-            .map(|line| format!("{mark} {line}\n"))
-            .collect::<String>()
-    };
-    format!(
-        "lines only in expected.txt:\n{}lines only in the actual report:\n{}",
-        only_in(expected, actual, "-"),
-        only_in(actual, expected, "+")
-    )
+    let mut expected = expected.lines();
+    let mut actual = actual.lines();
+    let mut changed = String::new();
+    let mut number = 1_usize;
+    loop {
+        let (expected_line, actual_line) = (expected.next(), actual.next());
+        if expected_line.is_none() && actual_line.is_none() {
+            return changed;
+        }
+        if expected_line != actual_line {
+            changed.push_str(&format!(
+                "line {number}\n  expected: {}\n  actual:   {}\n",
+                expected_line.unwrap_or("<end of report>"),
+                actual_line.unwrap_or("<end of report>")
+            ));
+        }
+        number += 1;
+    }
 }
 
 /// The lines of the report for one GraphQL file.
