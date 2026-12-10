@@ -13,7 +13,9 @@
 
 use std::collections::BTreeSet;
 
-use wesley_core::{OperationType, SchemaOperation, TypeKind, TypeReference, WesleyIR};
+use wesley_core::{
+    OperationArgument, OperationType, SchemaOperation, TypeKind, TypeReference, WesleyIR,
+};
 
 /// A primitive wire scalar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -147,13 +149,29 @@ pub fn plan(ir: &WesleyIR, operations: &[SchemaOperation]) -> Vec<CodecDef> {
                 .iter()
                 .map(|argument| FieldPlan {
                     name: argument.name.clone(),
-                    op: op_for(&argument.r#type),
+                    op: op_for_operation_argument(argument),
                 })
                 .collect(),
         });
     }
 
     defs
+}
+
+/// Lower an operation argument into a [`CodecOp`].
+///
+/// A caller may omit an argument that has a default even when its GraphQL type
+/// is non-null (`limit: Int! = 10`), so such an argument is optional on the
+/// wire (`0x00` omitted, `0x01` and the value), as a nullable one is. The
+/// default value itself is not part of the codec. This is the encoding that
+/// flyingrobots/wesley#985 decided.
+fn op_for_operation_argument(argument: &OperationArgument) -> CodecOp {
+    let op = op_for(&argument.r#type);
+    if argument.default_value.is_some() && !matches!(op, CodecOp::Option(_)) {
+        CodecOp::Option(Box::new(op))
+    } else {
+        op
+    }
 }
 
 /// Lower one [`TypeReference`] into a [`CodecOp`]: nullable wraps in an option,
@@ -287,5 +305,63 @@ mod tests {
             named(&defs, "makeWidget"),
             CodecDef::Operation { .. }
         ));
+    }
+
+    // Oracle: flyingrobots/wesley#985 and Wesley's planner at 713a6cd0. A caller
+    // may omit an argument that has a default, so it is optional on the wire
+    // whatever its GraphQL nullability; an argument without one is not.
+    #[test]
+    fn defaulted_operation_arguments_are_planned_as_options() {
+        let sdl = r#"
+            enum SortOrder {
+              ASC
+              DESC
+            }
+
+            type Query {
+              items(
+                requiredId: ID!
+                limit: Int! = 10
+                sort: SortOrder! = ASC
+                filter: String = "active"
+                ids: [Int!]! = [1]
+              ): [String!]!
+            }
+        "#;
+        let ir = lower_schema_sdl(sdl).expect("schema lowers");
+        let ops = list_schema_operations_sdl(sdl).expect("operations enumerable");
+        let defs = plan(&ir, &ops);
+
+        let CodecDef::Operation { fields, .. } = named(&defs, "items") else {
+            panic!("items is an operation");
+        };
+        let ops: Vec<(&str, CodecOp)> = fields
+            .iter()
+            .map(|field| (field.name.as_str(), field.op.clone()))
+            .collect();
+        assert_eq!(
+            ops,
+            [
+                ("requiredId", CodecOp::Scalar(ScalarKind::String)),
+                (
+                    "limit",
+                    CodecOp::Option(Box::new(CodecOp::Scalar(ScalarKind::Int)))
+                ),
+                (
+                    "sort",
+                    CodecOp::Option(Box::new(CodecOp::Named("SortOrder".to_string())))
+                ),
+                (
+                    "filter",
+                    CodecOp::Option(Box::new(CodecOp::Scalar(ScalarKind::String)))
+                ),
+                (
+                    "ids",
+                    CodecOp::Option(Box::new(CodecOp::List(Box::new(CodecOp::Scalar(
+                        ScalarKind::Int
+                    )))))
+                ),
+            ]
+        );
     }
 }

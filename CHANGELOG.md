@@ -41,8 +41,17 @@ All notable changes to this project are recorded here. The format follows [Keep 
   bindings refer to them. Runtime imports get distinct names when they
   would shadow a model.
 - Diagnose missing `--operations` values before reading an input stream.
-- Report unsupported LE-binary requests when an operation argument is
-  non-null and has a default (flyingrobots/wesley#985).
+- `--le-binary` generates codecs for an operation argument that is non-null
+  and has a default, such as `limit: Int! = 10`, instead of refusing it (#17).
+  Such an argument is optional on the wire, as a nullable one is: a `0x00` tag
+  when it is omitted, or `0x01` and the value. The default value is not part of
+  the codec. This is the encoding flyingrobots/wesley#985 decided and that
+  Wesley's built-in emitter at `713a6cd0` generates; the parity test checks it
+  on the schema that Wesley's own test of such arguments writes inline. A
+  non-null argument whose default is `null` (`x: Int! = null`) still differs:
+  the operation listing's `"defaultValue": null` reads as no default, so
+  `wesley-rust` generates a required field with no presence tag where the
+  built-in emitter generates an option.
 
 ### Removed
 

@@ -178,18 +178,6 @@ fn generate_source(generate: Generate) -> Result<String, String> {
         .transpose()?
         .unwrap_or_default();
     Ok(if generate.le_binary {
-        for operation in &operations {
-            if let Some(argument) = operation
-                .arguments
-                .iter()
-                .find(|argument| !argument.r#type.nullable && argument.default_value.is_some())
-            {
-                return Err(format!(
-                    "LE-binary codecs do not support omitted defaults for {}.{}({}:)",
-                    operation.root_type_name, operation.field_name, argument.name
-                ));
-            }
-        }
         emit_le_binary_rust(&ir, &operations, LE_BINARY_RUST_DEFAULT_CODEC_IMPORT)
     } else {
         emit_rust_with_operations(&ir, &operations)
