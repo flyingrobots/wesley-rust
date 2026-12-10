@@ -47,7 +47,11 @@ All notable changes to this project are recorded here. The format follows [Keep 
   when it is omitted, or `0x01` and the value. The default value is not part of
   the codec. This is the encoding flyingrobots/wesley#985 decided and that
   Wesley's built-in emitter at `713a6cd0` generates; the parity test checks it
-  on the schema that Wesley's own test of such arguments writes inline.
+  on the schema that Wesley's own test of such arguments writes inline. A
+  non-null argument whose default is `null` (`x: Int! = null`) still differs:
+  the operation listing's `"defaultValue": null` reads as no default, so
+  `wesley-rust` generates a required field with no presence tag where the
+  built-in emitter generates an option.
 
 ### Removed
 

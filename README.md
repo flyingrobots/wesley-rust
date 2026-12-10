@@ -41,6 +41,11 @@ An operation argument that has a default is optional on the wire even when it
 is non-null (`limit: Int! = 10`): the codec writes `0x00` when it is omitted,
 or `0x01` and the value, as for a nullable argument. The default value is not
 part of the codec. See [Wesley #985](https://github.com/flyingrobots/wesley/issues/985).
+A non-null argument whose default is `null` (`x: Int! = null`) is the
+exception. Wesley's operation listing records that default as
+`"defaultValue": null`, which `wesley-rust` reads as no default, so it
+generates a required field (`i32`) with no presence tag where Wesley's
+built-in emitter generates an option.
 
 ## Generate Rust models in a browser
 

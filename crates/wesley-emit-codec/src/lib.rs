@@ -324,6 +324,7 @@ mod tests {
                 limit: Int! = 10
                 sort: SortOrder! = ASC
                 filter: String = "active"
+                ids: [Int!]! = [1]
               ): [String!]!
             }
         "#;
@@ -353,6 +354,12 @@ mod tests {
                 (
                     "filter",
                     CodecOp::Option(Box::new(CodecOp::Scalar(ScalarKind::String)))
+                ),
+                (
+                    "ids",
+                    CodecOp::Option(Box::new(CodecOp::List(Box::new(CodecOp::Scalar(
+                        ScalarKind::Int
+                    )))))
                 ),
             ]
         );
