@@ -94,14 +94,14 @@ Rules every change keeps:
 cargo test --locked --test builtin_parity
 ```
 
-_Listing 2. Run the parity check. It needs no Wesley checkout of your own; when the report changes, the failure names a file under `target/tmp` that holds the new one._
+_Listing 2. Run the parity check. It needs no Wesley checkout of your own; when the report changes, the failure prints the changed lines and names a file under `target/tmp` that holds the new report._
 
 Each line of the report is one of the results in Table 1.
 
 | Report line | Meaning |
 | --- | --- |
 | `identical bytes` | The two emitters wrote the same file. |
-| `same syntax, different layout` | The files parse to the same Rust. They differ only in what a printer chooses: indentation, line breaks, blank lines, trailing commas and braces around a one-expression `match` arm. |
+| `same syntax, different layout` | The files parse to the same Rust. They differ only in what a printer chooses: indentation, line breaks, blank lines, trailing commas, and braces around a one-expression `match` arm or closure body. |
 | `accepted: ...` | The files differ only by the accepted differences in Table 2, which the line names. |
 | `does not lower: no emitter runs` | Wesley rejects the schema, so neither emitter has an IR to read. |
 | `DIFFERENT: ...` | Anything else, with the first line that differs. No reviewed report contains this line. |
@@ -115,15 +115,17 @@ The test accepts a difference only when a rule in Table 2 explains it. It applie
 | `direct-encoder` | `writer.write_option(&value.at, \|writer, x\| enc_date(writer, x))` | `writer.write_option(&value.at, enc_date)` | The closure only forwards its arguments, so the call is the same. The bytes written do not change. |
 | `float-boundary` | `writer.write_f32_le(value.ratio)` and `reader.read_f32_le()?` | `writer.write_f32_le(value.ratio as f32)` and `reader.read_f32_le().map(f64::from)?` | Models hold a GraphQL `Float` as `f64` and the wire holds `f32`, so the built-in codec does not compile against its own model ([issue 3](https://github.com/flyingrobots/wesley-rust/issues/3)). The wire stays four bytes. |
 | `scalar-codec-names` | `enc_u_u_i_d`, `dec_u_u_i_d` | `enc_uuid`, `dec_uuid` | Names come from `wesley-rust-syntax`, which keeps an acronym as one word. These functions are called but not generated, by either emitter ([Wesley issue 1034](https://github.com/flyingrobots/wesley/issues/1034)), so code that supplies them must use the new names. |
-| `renamed A -> B` | `QuerycliRequest`, `encode_querycli_request` | `QueryCliRequest`, `encode_query_cli_request` | The same naming rules start a new word at an underscore, here for the field `_cli`. Every use of the name changes with its declaration, and codecs follow the renames of their models. Names on the wire do not change, because `#[serde(rename)]` values and operation metadata are compared as written. |
+| `renamed A -> B` | `QuerycliRequest`, `encode_querycli_request` | `QueryCliRequest`, `encode_query_cli_request` | The same naming rules start a new word at an underscore, here for the field `_cli`. Every use of the name changes with its declaration, and codecs follow the renames of their models. In the reviewed report the renames are operation type names and codec function names only, so no name on the wire changes. Code of your own that uses the old names must change. |
 
-_Table 2. Accepted differences from the built-in emitters. Each one changes Rust source without changing what is serialized._
+_Table 2. Accepted differences from the built-in emitters. In the reviewed report at the pinned commit, none changes what is serialized. `scalar-codec-names` and `renamed` change names that your own code may use._
 
-A rename is accepted only when the two files declare the same number of names in the same order, each built-in name maps to one new name, and no two names merge. The report lists every rename, so a reviewer sees each one.
+The comparer pairs declared names by position and accepts any one-to-one renaming of them. It does not check that a rename leaves the wire unchanged: a reordered pair of fields or variants, a field renamed without `#[serde(rename)]`, or a name renamed onto one the file already calls would also print as `renamed`, and a codec that only inherits its model's renames prints `accepted:` with nothing after it. The report lists every rename, so read each one before you accept a new report.
 
-The check has three limits. It covers the generated source, not Wesley's `--metadata-out` sidecar or its `--codec-import` option, which `wesley-rust` does not have. It covers the schemas in Wesley's repository, and none of them has an operation argument that is non-null with a default: the built-in emitter now generates codecs for those ([Wesley issue 985](https://github.com/flyingrobots/wesley/issues/985)), and `wesley-rust` still refuses them ([issue 17](https://github.com/flyingrobots/wesley-rust/issues/17)). And it describes the pinned commit only.
+The check has four limits. It covers the generated source, not Wesley's `--metadata-out` sidecar or its `--codec-import` option, which `wesley-rust` does not have. It covers the schemas in Wesley's repository, and none of them has an operation argument that is non-null with a default: the built-in emitter now generates codecs for those ([Wesley issue 985](https://github.com/flyingrobots/wesley/issues/985)), and `wesley-rust` still refuses them ([issue 17](https://github.com/flyingrobots/wesley-rust/issues/17)). It does not reach every construct on which the two emitters are known to differ. The reviewed report shows none of these, for example: a type that holds itself by value (`wesley-rust` boxes it), names that normalise alike (`wesley-rust` adds a numeric suffix), a field named `self`, `super` or `crate` (the built-in output does not parse), or a camel-case acronym field (`userID` is `user_i_d` in built-in output and `user_id` here). The changelog entries for 0.1.0-alpha.1 describe these and others. And it describes the pinned commit only.
 
-To compare against a newer Wesley, change the `rev` of both pinned dependencies, run the test, read the new report beside the old one, and replace `expected.txt` only when every changed line is one you accept.
+Some of the 47 files exercise little. Wesley rejects 11 as single files, and the two of those under `composition/` were not tried as a composed schema. Four files that lower are operation documents with no types, and `schemas/directives.graphql` declares one scalar and no other type, so their codec output is the fixed runtime only.
+
+To compare against a newer Wesley, change the `rev` of both pinned dependencies and run the test once without `--locked`, so that Cargo updates `Cargo.lock`. The test fails and prints each changed report line. Read every one, and replace `expected.txt` only when you accept them all. Never accept a report that contains `DIFFERENT`: that line means the emitters disagree in a way no rule explains, so fix the emitter or add a reviewed rule with a test.
 
 ## License
 

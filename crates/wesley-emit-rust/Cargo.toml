@@ -41,7 +41,7 @@ prettyplease = "0.2"
 syn = { version = "2.0", features = ["full", "visit-mut"] }
 tempfile = "3"
 # Wesley's built-in Rust emitters at one pinned commit, for the parity check in
-# tests/builtin_parity.rs. Both crates name the same commit: the check also
+# tests/builtin_parity/. Both crates name the same commit: the check also
 # reads its GraphQL fixtures from that checkout.
 wesley-builtin-core = { package = "wesley-core", git = "https://github.com/flyingrobots/wesley", rev = "713a6cd0eee2cf7679d3d77de7baad80008f1822", default-features = false }
 wesley-builtin-emit-rust = { package = "wesley-emit-rust", git = "https://github.com/flyingrobots/wesley", rev = "713a6cd0eee2cf7679d3d77de7baad80008f1822" }

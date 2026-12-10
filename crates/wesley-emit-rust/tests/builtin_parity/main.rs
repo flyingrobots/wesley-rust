@@ -36,10 +36,29 @@ fn every_wesley_fixture_matches_the_built_in_emitters_or_an_accepted_difference(
     fs::write(&actual, &report).expect("the actual report should write");
     assert!(
         report == EXPECTED_REPORT,
-        "the parity report differs from tests/builtin_parity/expected.txt; \
+        "the parity report differs from tests/builtin_parity/expected.txt:\n{}\
          the actual report is at {}",
+        changed_lines(EXPECTED_REPORT, &report),
         actual.display()
     );
+}
+
+/// The lines of `actual` that `expected` lacks, and the reverse, so that a
+/// failure in CI shows what changed without the report file.
+fn changed_lines(expected: &str, actual: &str) -> String {
+    let only_in = |these: &str, those: &str, mark: &str| {
+        let those: Vec<&str> = those.lines().collect();
+        these
+            .lines()
+            .filter(|line| !those.contains(line))
+            .map(|line| format!("{mark} {line}\n"))
+            .collect::<String>()
+    };
+    format!(
+        "lines only in expected.txt:\n{}lines only in the actual report:\n{}",
+        only_in(expected, actual, "-"),
+        only_in(actual, expected, "+")
+    )
 }
 
 /// The lines of the report for one GraphQL file.
