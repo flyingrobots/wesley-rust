@@ -1017,6 +1017,7 @@ version = "0.3.0-alpha.4"
 dependencies = [
  "jsonschema",
  "pretty_assertions",
+ "prettyplease",
  "proc-macro2",
  "quote",
  "serde",

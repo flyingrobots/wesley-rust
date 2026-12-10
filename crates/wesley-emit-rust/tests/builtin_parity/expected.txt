@@ -1,0 +1,130 @@
+crates/wesley-core/tests/fixtures/nested_response_operation.graphql
+  models: identical bytes
+  codecs: same syntax, different layout
+example/ops/all_products.graphql
+  models: identical bytes
+  codecs: same syntax, different layout
+example/ops/orders_by_user.graphql
+  models: identical bytes
+  codecs: same syntax, different layout
+schemas/directives.graphql
+  models: identical bytes
+  codecs: same syntax, different layout
+test/fixtures/blade/schema-v1.graphql
+  models: identical bytes
+  codecs: same syntax, different layout
+test/fixtures/blade/schema-v2.graphql
+  models: identical bytes
+  codecs: same syntax, different layout
+test/fixtures/cli-canon/qw.graphql
+  models: accepted: renamed QuerycliRequest -> QueryCliRequest, QuerycliResponse -> QueryCliResponse
+  codecs: accepted: renamed dec_querycli_request -> dec_query_cli_request, decode_querycli_request -> decode_query_cli_request, enc_querycli_request -> enc_query_cli_request, encode_querycli_request -> encode_query_cli_request
+test/fixtures/composition/collision.graphql
+  models: identical bytes
+  codecs: same syntax, different layout
+test/fixtures/composition/core-dup.graphql
+  models: identical bytes
+  codecs: same syntax, different layout
+test/fixtures/composition/core-ext.graphql
+  models: identical bytes
+  codecs: accepted: direct-encoder
+test/fixtures/composition/core.graphql
+  models: same syntax, different layout
+  codecs: same syntax, different layout
+test/fixtures/composition/game.graphql
+  does not lower: no emitter runs
+test/fixtures/composition/protocol.graphql
+  does not lower: no emitter runs
+test/fixtures/consumer-models/catalog-service.graphql
+  models: same syntax, different layout
+  codecs: same syntax, different layout
+test/fixtures/consumer-models/collection-models.graphql
+  models: same syntax, different layout
+  codecs: accepted: direct-encoder
+test/fixtures/consumer-models/collections.graphql
+  models: same syntax, different layout
+  codecs: accepted: direct-encoder
+test/fixtures/examples/ecommerce.graphql
+  models: same syntax, different layout
+  codecs: accepted: scalar-codec-names
+test/fixtures/examples/multi-tenant.graphql
+  does not lower: no emitter runs
+test/fixtures/examples/rpc-example.graphql
+  does not lower: no emitter runs
+test/fixtures/examples/schema-v2.graphql
+  models: same syntax, different layout
+  codecs: same syntax, different layout
+test/fixtures/examples/schema-with-rls.graphql
+  does not lower: no emitter runs
+test/fixtures/examples/schema.graphql
+  models: same syntax, different layout
+  codecs: same syntax, different layout
+test/fixtures/extension-generation/catalog.graphql
+  models: same syntax, different layout
+  codecs: same syntax, different layout
+test/fixtures/extension-generation/schema.graphql
+  models: same syntax, different layout
+  codecs: same syntax, different layout
+test/fixtures/external-targets/hello-wesley-target/schema.graphql
+  models: same syntax, different layout
+  codecs: same syntax, different layout
+test/fixtures/freaky-rls-schema.graphql
+  models: same syntax, different layout
+  codecs: accepted: direct-encoder, float-boundary
+test/fixtures/freaky-rpc-schema.graphql
+  does not lower: no emitter runs
+test/fixtures/ir-parity/directive-heavy-schema.graphql
+  models: same syntax, different layout
+  codecs: same syntax, different layout
+test/fixtures/ir-parity/large-schema.graphql
+  models: same syntax, different layout
+  codecs: same syntax, different layout
+test/fixtures/ir-parity/medium-schema.graphql
+  models: same syntax, different layout
+  codecs: same syntax, different layout
+test/fixtures/ir-parity/nested-list-schema.graphql
+  models: identical bytes
+  codecs: same syntax, different layout
+test/fixtures/ir-parity/schema-extensions-schema.graphql
+  models: same syntax, different layout
+  codecs: accepted: direct-encoder
+test/fixtures/ir-parity/small-schema.graphql
+  models: identical bytes
+  codecs: same syntax, different layout
+test/fixtures/ir-parity-invalid/parser-syntax-error.graphql
+  does not lower: no emitter runs
+test/fixtures/normalized-sdl/directives-and-defaults.graphql
+  models: same syntax, different layout
+  codecs: accepted: direct-encoder
+test/fixtures/normalized-sdl/directives-and-defaults.normalized.graphql
+  models: same syntax, different layout
+  codecs: accepted: direct-encoder
+test/fixtures/normalized-sdl/extension-folded.graphql
+  models: same syntax, different layout
+  codecs: accepted: direct-encoder
+test/fixtures/normalized-sdl/extension-folded.normalized.graphql
+  models: same syntax, different layout
+  codecs: accepted: direct-encoder
+test/fixtures/operation-artifacts/rename_symbol.graphql
+  models: identical bytes
+  codecs: same syntax, different layout
+test/fixtures/operation-artifacts/workspace_schema.graphql
+  models: same syntax, different layout
+  codecs: accepted: direct-encoder
+test/fixtures/parser-diagnostics/mixed-type-kind.graphql
+  does not lower: no emitter runs
+test/fixtures/parser-diagnostics/parser-syntax-error.graphql
+  does not lower: no emitter runs
+test/fixtures/reference/schema.graphql
+  does not lower: no emitter runs
+test/fixtures/rls-schema.graphql
+  does not lower: no emitter runs
+test/fixtures/rust-emitter/domain-empty.graphql
+  models: same syntax, different layout
+  codecs: accepted: direct-encoder
+test/fixtures/typescript-emitter/le-binary-codec.graphql
+  models: same syntax, different layout
+  codecs: accepted: direct-encoder, float-boundary
+test/fixtures/typescript-emitter/operation-bindings.graphql
+  models: same syntax, different layout
+  codecs: accepted: direct-encoder
