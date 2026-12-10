@@ -1,0 +1,34 @@
+M-A-1  mutant name: float-written-as-f64-with-accepted-report
+Base: a8590746b0c8de3b6627adcbb5ed6230a8a9e50b, calibration worktree
+  $TMPDIR/…
+Patch (applied with Edit, undone with Edit; git status --porcelain empty afterwards):
+  crates/wesley-emit-rust/src/le_binary.rs:439
+    -            parse_quote!(writer.write_f32_le(#scalar as f32))
+    +            parse_quote!(writer.write_f64_le(#scalar))
+Command (cwd = calibration worktree):
+  CARGO_TARGET_DIR=$TMPDIR/… cargo test --locked --test builtin_parity every_wesley_fixture
+
+Step 1 (emitter mutant only). Exit 101. Panic at main.rs:43:5:
+  the parity report differs from tests/builtin_parity/expected.txt:
+  line 73
+    expected:   codecs: accepted: direct-encoder, float-boundary
+    actual:     codecs: DIFFERENT: sources differ at line 84 after accepted rewrites: built-in `writer`, wesley-rust `writer.write_option(&value.productivity_impact, |writer, x| writer.write_f64_le(*x));`
+  line 127
+    expected:   codecs: accepted: direct-encoder, float-boundary
+    actual:     codecs: DIFFERENT: sources differ at line 113 after accepted rewrites: built-in `writer.write_f32_le(value.ratio as f32);`, wesley-rust `writer.write_f64_le(value.ratio);`
+  the actual report is at $TMPDIR/…
+  (cargo's own trailer: "error: test failed, to rerun pass `-p wesley-emit-rust --test builtin_parity`")
+
+Step 2 (same mutant, plus expected.txt lines 73 and 127 replaced by the actual
+DIFFERENT lines, so expected.txt equals the actual report: `cmp` of the two
+files printed nothing, exit 0). Exit 101. Panic at main.rs:36:5:
+  tests/builtin_parity/expected.txt holds results that no review may accept: [
+      "codecs: DIFFERENT: sources differ at line 84 after accepted rewrites: ...",
+      "codecs: DIFFERENT: sources differ at line 113 after accepted rewrites: ...",
+  ]
+Oracle: acceptance criterion 3 / README Table 1 caption ("replacing expected.txt
+cannot accept a DIFFERENT line"). Expected RED: the unaccepted-results assertion,
+not the equality assertion. Observed: exactly that assertion (line 36), naming both lines.
+Outcome: safeguard holds (mutant KILLED by the intended assertion).
+
+Baseline (unmutated head, same command without filter): 34 passed, 0 failed.

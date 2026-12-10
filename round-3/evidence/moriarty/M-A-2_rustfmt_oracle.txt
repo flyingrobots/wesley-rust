@@ -1,0 +1,35 @@
+M-A-2  independent-printer oracle for the parity classification
+Instrumentation (calibration worktree only, applied with Edit and undone with Edit):
+  crates/wesley-emit-rust/tests/builtin_parity/main.rs: keep the per-fixture
+  scratch directory under $CARGO_TARGET_TMPDIR/moriarty-outputs and write
+  builtin_models.rs, external_models.rs, builtin_codecs.rs, external_codecs.rs
+  beside the IR. Comparison logic unchanged. Corpus test still passed (1 passed).
+Scripts: rustfmt_split.sh, rustfmt_parses.sh (this directory). Both print only.
+rustfmt: Homebrew toolchain 1.100.1, --edition 2021, read from stdin.
+
+Control: bash rustfmt_parses.sh  ->  parsed=144 rejected=0  (36 lowered files x 4 outputs)
+
+Run A: bash rustfmt_split.sh split      -> equal=12 unequal=60
+  (rustfmt keeps blank lines; the 48 extra unequal pairs differ only by blank lines,
+   see run C)
+Run B: bash rustfmt_split.sh split B    -> equal=56 unequal=16   (diff -B ignores blank-line-only hunks)
+  UNEQUAL set: models qw.graphql; codecs of qw, core-ext, collection-models,
+  collections, ecommerce, freaky-rls-schema, schema-extensions-schema,
+  directives-and-defaults(.normalized), extension-folded(.normalized),
+  workspace_schema, domain-empty, le-binary-codec, operation-bindings.
+  This is exactly the 16 "accepted:" lines of expected.txt; every other pair is EQUAL.
+Run C: bash rustfmt_split.sh diff B     -> every changed line in the 16 pairs is one of:
+  - QuerycliRequest/QuerycliResponse -> QueryCliRequest/QueryCliResponse (type decls, impl, uses, doc text)
+  - encode_/decode_/enc_/dec_querycli_request -> ..._query_cli_request
+  - |writer, x| enc_T(writer, x)  ->  enc_T     (incl. nested write_list(x, enc_role))
+  - write_f32_le(v) -> write_f32_le(v as f32);  read_f32_le() -> read_f32_le().map(f64::from)
+  - enc_u_u_i_d / dec_u_u_i_d -> enc_uuid / dec_uuid
+  - closure brace/line-break layout around those lines
+  No other token, string, attribute, serde rename or comment differs.
+  rustfmt preserves all comments (line, trailing and block), so the 56 EQUAL pairs
+  also have identical comments of every form.
+
+Full run-C output is reproduced in REPORT.md, attempt M-A-2.
+Note on the PR body's reported rustfmt probe ("56 outputs equal, 16 not"): my split
+equals it only after ignoring blank-line-only changes; plain rustfmt gives 12/60.
+The PR body does not say blank lines were ignored. Inconsequential to the result.
