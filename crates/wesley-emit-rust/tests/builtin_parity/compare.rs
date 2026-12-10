@@ -2,7 +2,11 @@
 //! built-in emitter's and `wesley-rust`'s. It reports how they relate and
 //! accepts only the differences named in `docs/builtin-parity.md`.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+
+use proc_macro2::{Delimiter, TokenStream, TokenTree};
+use quote::ToTokens;
 
 /// How `wesley-rust` output relates to the built-in emitter's output.
 #[derive(Debug, PartialEq, Eq)]
@@ -48,8 +52,371 @@ impl fmt::Display for Parity {
 }
 
 /// Compare the built-in emitter's source with `wesley-rust`'s for one input.
-pub fn compare(_builtin: &str, _external: &str) -> Parity {
-    Parity::Different("not implemented".to_owned())
+pub fn compare(builtin: &str, external: &str) -> Parity {
+    if builtin == external {
+        return Parity::Bytes;
+    }
+    explain(builtin, external).unwrap_or_else(Parity::Different)
+}
+
+/// One leaf of a token tree. Comparing these ignores layout and nothing else.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Token {
+    Ident(String),
+    Literal(String),
+    Punct(char),
+    Open(Delimiter),
+    Close(Delimiter),
+}
+
+impl fmt::Display for Token {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Ident(text) | Self::Literal(text) => formatter.write_str(text),
+            Self::Punct(character) => write!(formatter, "{character}"),
+            Self::Open(Delimiter::Parenthesis) => formatter.write_str("("),
+            Self::Close(Delimiter::Parenthesis) => formatter.write_str(")"),
+            Self::Open(Delimiter::Brace) => formatter.write_str("{"),
+            Self::Close(Delimiter::Brace) => formatter.write_str("}"),
+            Self::Open(Delimiter::Bracket) => formatter.write_str("["),
+            Self::Close(Delimiter::Bracket) => formatter.write_str("]"),
+            Self::Open(Delimiter::None) | Self::Close(Delimiter::None) => Ok(()),
+        }
+    }
+}
+
+type Rule = fn(&[Token]) -> Vec<Token>;
+
+/// The accepted rewrites of built-in output, in the order they are tried.
+/// Each is described in `docs/builtin-parity.md`.
+const RULES: [(&str, Rule); 2] = [
+    ("direct-encoder", direct_encoder),
+    ("float-boundary", float_boundary),
+];
+
+fn explain(builtin: &str, external: &str) -> Result<Parity, String> {
+    let (builtin_comments, external_comments) = (comment_lines(builtin), comment_lines(external));
+    if builtin_comments != external_comments {
+        return Err(format!(
+            "comment lines differ: built-in {builtin_comments:?}, wesley-rust {external_comments:?}"
+        ));
+    }
+    let builtin = parse("built-in", builtin)?;
+    let external = parse("wesley-rust", external)?;
+    let declared = declared_names(&builtin);
+    let mut tokens = flatten(builtin.into_token_stream());
+    let expected = flatten(external.into_token_stream());
+    if tokens == expected {
+        return Ok(Parity::Layout);
+    }
+    let mut rules = Vec::new();
+    for (name, rule) in RULES {
+        let rewritten = rule(&tokens);
+        if rewritten != tokens {
+            rules.push(name);
+            tokens = rewritten;
+        }
+    }
+    let renames = renames(&tokens, &expected, &declared)?;
+    Ok(Parity::Accepted { rules, renames })
+}
+
+/// Ordinary comments are not tokens, so they are compared as lines.
+fn comment_lines(source: &str) -> Vec<&str> {
+    source
+        .lines()
+        .map(str::trim)
+        .filter(|line| {
+            line.starts_with("//") && !line.starts_with("///") && !line.starts_with("//!")
+        })
+        .collect()
+}
+
+fn parse(emitter: &str, source: &str) -> Result<syn::File, String> {
+    syn::parse_file(source).map_err(|error| format!("{emitter} output does not parse: {error}"))
+}
+
+fn flatten(stream: TokenStream) -> Vec<Token> {
+    let mut tokens = Vec::new();
+    flatten_into(stream, &mut tokens);
+    tokens
+}
+
+fn flatten_into(stream: TokenStream, tokens: &mut Vec<Token>) {
+    for tree in stream {
+        match tree {
+            TokenTree::Group(group) => {
+                tokens.push(Token::Open(group.delimiter()));
+                flatten_into(group.stream(), tokens);
+                tokens.push(Token::Close(group.delimiter()));
+            }
+            TokenTree::Ident(ident) => tokens.push(Token::Ident(ident.to_string())),
+            TokenTree::Punct(punct) => tokens.push(Token::Punct(punct.as_char())),
+            TokenTree::Literal(literal) => tokens.push(Token::Literal(literal.to_string())),
+        }
+    }
+}
+
+/// Names the source itself declares: the only names a rename may change.
+fn declared_names(file: &syn::File) -> BTreeSet<String> {
+    let mut names = BTreeSet::new();
+    declare_items(&file.items, &mut names);
+    names
+}
+
+fn declare_items(items: &[syn::Item], names: &mut BTreeSet<String>) {
+    for item in items {
+        match item {
+            syn::Item::Struct(item) => {
+                names.insert(item.ident.to_string());
+                declare_fields(&item.fields, names);
+            }
+            syn::Item::Enum(item) => {
+                names.insert(item.ident.to_string());
+                for variant in &item.variants {
+                    names.insert(variant.ident.to_string());
+                    declare_fields(&variant.fields, names);
+                }
+            }
+            syn::Item::Type(item) => {
+                names.insert(item.ident.to_string());
+            }
+            syn::Item::Fn(item) => {
+                names.insert(item.sig.ident.to_string());
+            }
+            syn::Item::Const(item) => {
+                names.insert(item.ident.to_string());
+            }
+            syn::Item::Impl(item) => {
+                for member in &item.items {
+                    match member {
+                        syn::ImplItem::Fn(member) => {
+                            names.insert(member.sig.ident.to_string());
+                        }
+                        syn::ImplItem::Const(member) => {
+                            names.insert(member.ident.to_string());
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            syn::Item::Mod(item) => {
+                if let Some((_, items)) = &item.content {
+                    declare_items(items, names);
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+fn declare_fields(fields: &syn::Fields, names: &mut BTreeSet<String>) {
+    for field in fields {
+        if let Some(ident) = &field.ident {
+            names.insert(ident.to_string());
+        }
+    }
+}
+
+fn ident(name: &str) -> Token {
+    Token::Ident(name.to_owned())
+}
+
+/// `|writer, x| encode(writer, x)` becomes `encode`.
+fn direct_encoder(tokens: &[Token]) -> Vec<Token> {
+    let parameters = [
+        Token::Punct('|'),
+        ident("writer"),
+        Token::Punct(','),
+        ident("x"),
+        Token::Punct('|'),
+    ];
+    let arguments = [
+        Token::Open(Delimiter::Parenthesis),
+        ident("writer"),
+        Token::Punct(','),
+        ident("x"),
+        Token::Close(Delimiter::Parenthesis),
+    ];
+    let mut rewritten = Vec::with_capacity(tokens.len());
+    let mut rest = tokens;
+    while let Some((first, tail)) = rest.split_first() {
+        let encoder = rest
+            .strip_prefix(&parameters)
+            .and_then(|after| after.split_first())
+            .filter(|(encoder, _)| matches!(encoder, Token::Ident(_)))
+            .and_then(|(encoder, after)| Some((encoder, after.strip_prefix(&arguments)?)));
+        if let Some((encoder, after)) = encoder {
+            rewritten.push(encoder.clone());
+            rest = after;
+        } else {
+            rewritten.push(first.clone());
+            rest = tail;
+        }
+    }
+    rewritten
+}
+
+/// `write_f32_le(value)` becomes `write_f32_le(value as f32)`, and
+/// `read_f32_le()` becomes `read_f32_le().map(f64::from)`.
+fn float_boundary(tokens: &[Token]) -> Vec<Token> {
+    let open = Token::Open(Delimiter::Parenthesis);
+    let close = Token::Close(Delimiter::Parenthesis);
+    let narrow = [ident("as"), ident("f32")];
+    let widen = [
+        Token::Punct('.'),
+        ident("map"),
+        open.clone(),
+        ident("f64"),
+        Token::Punct(':'),
+        Token::Punct(':'),
+        ident("from"),
+        close.clone(),
+    ];
+    let mut narrow_before = BTreeSet::new();
+    let mut widen_after = BTreeSet::new();
+    for (index, pair) in tokens.windows(2).enumerate() {
+        if pair[1] != open {
+            continue;
+        }
+        let arguments = &tokens[index + 2..];
+        if pair[0] == ident("write_f32_le") {
+            if let Some(length) = closing_offset(arguments) {
+                if !arguments[..length].ends_with(&narrow) {
+                    narrow_before.insert(index + 2 + length);
+                }
+            }
+        } else if pair[0] == ident("read_f32_le")
+            && arguments.first() == Some(&close)
+            && !arguments[1..].starts_with(&widen)
+        {
+            widen_after.insert(index + 2);
+        }
+    }
+    let mut rewritten = Vec::with_capacity(tokens.len());
+    for (index, token) in tokens.iter().enumerate() {
+        if narrow_before.contains(&index) {
+            rewritten.extend(narrow.iter().cloned());
+        }
+        rewritten.push(token.clone());
+        if widen_after.contains(&index) {
+            rewritten.extend(widen.iter().cloned());
+        }
+    }
+    rewritten
+}
+
+/// Offset of the token that closes a group whose opening token was just read.
+fn closing_offset(tokens: &[Token]) -> Option<usize> {
+    let mut depth = 0_usize;
+    for (offset, token) in tokens.iter().enumerate() {
+        match token {
+            Token::Open(_) => depth += 1,
+            Token::Close(_) if depth == 0 => return Some(offset),
+            Token::Close(_) => depth -= 1,
+            _ => {}
+        }
+    }
+    None
+}
+
+/// The renames that turn `builtin` into `external`, or why no set of
+/// consistent renames of declared names does.
+fn renames(
+    builtin: &[Token],
+    external: &[Token],
+    declared: &BTreeSet<String>,
+) -> Result<Vec<(String, String)>, String> {
+    if builtin.len() != external.len() {
+        let index = builtin
+            .iter()
+            .zip(external)
+            .position(|(builtin, external)| builtin != external)
+            .unwrap_or_else(|| builtin.len().min(external.len()));
+        return Err(tokens_differ(builtin, external, index));
+    }
+    let mut forward = BTreeMap::<&str, &str>::new();
+    let mut backward = BTreeMap::<&str, &str>::new();
+    let mut literals = Vec::new();
+    for (index, pair) in builtin.iter().zip(external).enumerate() {
+        match pair {
+            (Token::Ident(from), Token::Ident(to)) => {
+                if from != to && !declared.contains(from) {
+                    return Err(format!(
+                        "`{from}` became `{to}`, but the built-in source does not declare `{from}`"
+                    ));
+                }
+                let earlier = *forward.entry(from).or_insert(to);
+                if earlier != to {
+                    return Err(format!(
+                        "`{from}` is renamed inconsistently: `{earlier}` and `{to}`"
+                    ));
+                }
+                let earlier = *backward.entry(to).or_insert(from);
+                if earlier != from {
+                    return Err(format!(
+                        "`{to}` merges two built-in names: `{earlier}` and `{from}`"
+                    ));
+                }
+            }
+            (Token::Literal(from), Token::Literal(to)) => {
+                if from != to {
+                    literals.push((from, to));
+                }
+            }
+            (from, to) if from == to => {}
+            _ => return Err(tokens_differ(builtin, external, index)),
+        }
+    }
+    for (from, to) in literals {
+        let renamed = rename_words(from, &forward);
+        if &renamed != to {
+            return Err(format!(
+                "literal differs beyond renamed names: built-in {from}, wesley-rust {to}"
+            ));
+        }
+    }
+    Ok(forward
+        .into_iter()
+        .filter(|(from, to)| from != to)
+        .map(|(from, to)| (from.to_owned(), to.to_owned()))
+        .collect())
+}
+
+/// Apply renames to each identifier-shaped word of a literal's text.
+fn rename_words(text: &str, renames: &BTreeMap<&str, &str>) -> String {
+    let is_word = |character: char| character.is_ascii_alphanumeric() || character == '_';
+    let mut renamed = String::with_capacity(text.len());
+    let mut rest = text;
+    while !rest.is_empty() {
+        let word = rest
+            .find(|character| !is_word(character))
+            .unwrap_or(rest.len());
+        let (head, tail) = rest.split_at(word);
+        renamed.push_str(renames.get(head).copied().unwrap_or(head));
+        let gap = tail.find(is_word).unwrap_or(tail.len());
+        let (head, tail) = tail.split_at(gap);
+        renamed.push_str(head);
+        rest = tail;
+    }
+    renamed
+}
+
+fn tokens_differ(builtin: &[Token], external: &[Token], index: usize) -> String {
+    let window = |tokens: &[Token]| {
+        tokens
+            .iter()
+            .skip(index.saturating_sub(4))
+            .take(12)
+            .map(Token::to_string)
+            .collect::<Vec<_>>()
+            .join(" ")
+    };
+    format!(
+        "tokens differ at {index}: built-in `{}`, wesley-rust `{}`",
+        window(builtin),
+        window(external)
+    )
 }
 
 #[cfg(test)]
