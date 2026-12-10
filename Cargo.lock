@@ -976,7 +976,23 @@ dependencies = [
  "serde_json",
  "sha2",
  "thiserror 1.0.69",
- "wesley-ir",
+ "wesley-ir 0.4.0-alpha.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "yaml-rust2",
+]
+
+[[package]]
+name = "wesley-core"
+version = "0.4.0-alpha.2"
+source = "git+https://github.com/flyingrobots/wesley?rev=713a6cd0eee2cf7679d3d77de7baad80008f1822#713a6cd0eee2cf7679d3d77de7baad80008f1822"
+dependencies = [
+ "apollo-parser",
+ "hex",
+ "indexmap",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 1.0.69",
+ "wesley-ir 0.4.0-alpha.2 (git+https://github.com/flyingrobots/wesley?rev=713a6cd0eee2cf7679d3d77de7baad80008f1822)",
  "yaml-rust2",
 ]
 
@@ -984,7 +1000,15 @@ dependencies = [
 name = "wesley-emit-codec"
 version = "0.4.0-alpha.2"
 dependencies = [
- "wesley-core",
+ "wesley-core 0.4.0-alpha.2 (registry+https://github.com/rust-lang/crates.io-index)",
+]
+
+[[package]]
+name = "wesley-emit-codec"
+version = "0.4.0-alpha.2"
+source = "git+https://github.com/flyingrobots/wesley?rev=713a6cd0eee2cf7679d3d77de7baad80008f1822#713a6cd0eee2cf7679d3d77de7baad80008f1822"
+dependencies = [
+ "wesley-core 0.4.0-alpha.2 (git+https://github.com/flyingrobots/wesley?rev=713a6cd0eee2cf7679d3d77de7baad80008f1822)",
 ]
 
 [[package]]
@@ -999,10 +1023,21 @@ dependencies = [
  "serde_json",
  "syn 2.0.119",
  "tempfile",
- "wesley-core",
- "wesley-emit-codec",
- "wesley-ir",
+ "wesley-core 0.4.0-alpha.2 (registry+https://github.com/rust-lang/crates.io-index)",
+ "wesley-core 0.4.0-alpha.2 (git+https://github.com/flyingrobots/wesley?rev=713a6cd0eee2cf7679d3d77de7baad80008f1822)",
+ "wesley-emit-codec 0.4.0-alpha.2",
+ "wesley-emit-rust 0.4.0-alpha.2",
+ "wesley-ir 0.4.0-alpha.2 (registry+https://github.com/rust-lang/crates.io-index)",
  "wesley-rust-syntax",
+]
+
+[[package]]
+name = "wesley-emit-rust"
+version = "0.4.0-alpha.2"
+source = "git+https://github.com/flyingrobots/wesley?rev=713a6cd0eee2cf7679d3d77de7baad80008f1822#713a6cd0eee2cf7679d3d77de7baad80008f1822"
+dependencies = [
+ "wesley-core 0.4.0-alpha.2 (git+https://github.com/flyingrobots/wesley?rev=713a6cd0eee2cf7679d3d77de7baad80008f1822)",
+ "wesley-emit-codec 0.4.0-alpha.2 (git+https://github.com/flyingrobots/wesley?rev=713a6cd0eee2cf7679d3d77de7baad80008f1822)",
 ]
 
 [[package]]
@@ -1010,6 +1045,16 @@ name = "wesley-ir"
 version = "0.4.0-alpha.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bea34e8e05b0e58a53dc22d2b4df9a7e25b6cf9a73816d891b9eaa9531388490"
+dependencies = [
+ "indexmap",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "wesley-ir"
+version = "0.4.0-alpha.2"
+source = "git+https://github.com/flyingrobots/wesley?rev=713a6cd0eee2cf7679d3d77de7baad80008f1822#713a6cd0eee2cf7679d3d77de7baad80008f1822"
 dependencies = [
  "indexmap",
  "serde",
@@ -1032,8 +1077,8 @@ version = "0.0.0"
 dependencies = [
  "serde_json",
  "wasm-bindgen",
- "wesley-emit-rust",
- "wesley-ir",
+ "wesley-emit-rust 0.3.0-alpha.4",
+ "wesley-ir 0.4.0-alpha.2 (registry+https://github.com/rust-lang/crates.io-index)",
 ]
 
 [[package]]
