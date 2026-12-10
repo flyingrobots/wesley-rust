@@ -121,7 +121,7 @@ _Table 2. Accepted differences from the built-in emitters. Each one changes Rust
 
 A rename is accepted only when the two files declare the same number of names in the same order, each built-in name maps to one new name, and no two names merge. The report lists every rename, so a reviewer sees each one.
 
-The check has three limits. It covers the generated source, not Wesley's `--metadata-out` sidecar or its `--codec-import` option, which `wesley-rust` does not have. It covers the schemas in Wesley's repository, and none of them has an operation argument that is non-null with a default: the built-in emitter now generates codecs for those ([Wesley issue 985](https://github.com/flyingrobots/wesley/issues/985)), and `wesley-rust` still refuses them. And it describes the pinned commit only.
+The check has three limits. It covers the generated source, not Wesley's `--metadata-out` sidecar or its `--codec-import` option, which `wesley-rust` does not have. It covers the schemas in Wesley's repository, and none of them has an operation argument that is non-null with a default: the built-in emitter now generates codecs for those ([Wesley issue 985](https://github.com/flyingrobots/wesley/issues/985)), and `wesley-rust` still refuses them ([issue 17](https://github.com/flyingrobots/wesley-rust/issues/17)). And it describes the pinned commit only.
 
 To compare against a newer Wesley, change the `rev` of both pinned dependencies, run the test, read the new report beside the old one, and replace `expected.txt` only when every changed line is one you accept.
 
