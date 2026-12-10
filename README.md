@@ -37,9 +37,10 @@ target/debug/wesley-rust --human --le-binary --operations schema.operations.json
 
 Include the codecs in a module that can see the generated models. The codec
 runtime must provide `CodecError`, `Reader` and `Writer` in `crate::codec`.
-The CLI rejects LE-binary output for operation arguments that are non-null
-and have a default. The shared codec plan needs a wire representation for
-omission. See [Wesley #985](https://github.com/flyingrobots/wesley/issues/985).
+An operation argument that has a default is optional on the wire even when it
+is non-null (`limit: Int! = 10`): the codec writes `0x00` when it is omitted,
+or `0x01` and the value, as for a nullable argument. The default value is not
+part of the codec. See [Wesley #985](https://github.com/flyingrobots/wesley/issues/985).
 
 ## Generate Rust models in a browser
 
@@ -122,7 +123,7 @@ _Table 2. Accepted differences from the built-in emitters. In the reviewed repor
 
 The comparer pairs declared names by position and accepts any one-to-one renaming of them. It does not check that a rename leaves the wire unchanged: a reordered pair of fields or variants, a field renamed without `#[serde(rename)]`, or a name renamed onto one the file already calls would also print as `renamed`. Nor does it check the renames a codec takes from its models against the names the codec declares. The report lists every rename, so read each one before you accept a new report.
 
-The check has four limits. It covers the generated source, not Wesley's `--metadata-out` sidecar or its `--codec-import` option, which `wesley-rust` does not have. It covers the `.graphql` files in Wesley's repository, not the schemas that Wesley's Rust tests write inline or build as IR in code. No `.graphql` file has an operation argument that is non-null with a default, but an inline test schema does (`limit: Int! = 10` in `crates/wesley-bin/tests/le_binary_defaulted_args.rs`, and again in `crates/wesley-emit-codec/src/lib.rs`): the built-in emitter generates codecs for it ([Wesley issue 985](https://github.com/flyingrobots/wesley/issues/985)), and `wesley-rust` refuses it with `LE-binary codecs do not support omitted defaults for Query.items(limit:)` ([issue 17](https://github.com/flyingrobots/wesley-rust/issues/17)). It does not reach every construct on which the two emitters are known to differ. The reviewed report shows none of these, for example: a type that holds itself by value (`wesley-rust` boxes it), names that normalise alike (`wesley-rust` adds a numeric suffix), a field named `self`, `super` or `crate` (the built-in output does not parse), or a camel-case acronym field (`userID` is `user_i_d` in built-in output and `user_id` here). The changelog entries for 0.1.0-alpha.1 describe these and others. And it describes the pinned commit only.
+The check has four limits. It covers the generated source, not Wesley's `--metadata-out` sidecar or its `--codec-import` option, which `wesley-rust` does not have. It covers the `.graphql` files in Wesley's repository, not the schemas that Wesley's Rust tests write inline or build as IR in code, with one exception. No `.graphql` file has an operation argument that is non-null with a default, so a second test compares the two emitters on the schema that Wesley's own test of such arguments writes inline (`limit: Int! = 10` and `sort: SortOrder! = ASC`, from `crates/wesley-bin/tests/le_binary_defaulted_args.rs`). Its models differ only in layout and its codecs by `direct-encoder` ([issue 17](https://github.com/flyingrobots/wesley-rust/issues/17)). It does not reach every construct on which the two emitters are known to differ. The reviewed report shows none of these, for example: a type that holds itself by value (`wesley-rust` boxes it), names that normalise alike (`wesley-rust` adds a numeric suffix), a field named `self`, `super` or `crate` (the built-in output does not parse), or a camel-case acronym field (`userID` is `user_i_d` in built-in output and `user_id` here). The changelog entries for 0.1.0-alpha.1 describe these and others. And it describes the pinned commit only.
 
 Some of the 47 files exercise little. Wesley rejects 11 as single files, and the two of those under `composition/` were not tried as a composed schema. Four files that lower are operation documents with no types, and `schemas/directives.graphql` declares one scalar and no other type, so their codec output is the fixed runtime only.
 

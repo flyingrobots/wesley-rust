@@ -13,7 +13,9 @@
 
 use std::collections::BTreeSet;
 
-use wesley_core::{OperationType, SchemaOperation, TypeKind, TypeReference, WesleyIR};
+use wesley_core::{
+    OperationArgument, OperationType, SchemaOperation, TypeKind, TypeReference, WesleyIR,
+};
 
 /// A primitive wire scalar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -147,13 +149,29 @@ pub fn plan(ir: &WesleyIR, operations: &[SchemaOperation]) -> Vec<CodecDef> {
                 .iter()
                 .map(|argument| FieldPlan {
                     name: argument.name.clone(),
-                    op: op_for(&argument.r#type),
+                    op: op_for_operation_argument(argument),
                 })
                 .collect(),
         });
     }
 
     defs
+}
+
+/// Lower an operation argument into a [`CodecOp`].
+///
+/// A caller may omit an argument that has a default even when its GraphQL type
+/// is non-null (`limit: Int! = 10`), so such an argument is optional on the
+/// wire (`0x00` omitted, `0x01` and the value), as a nullable one is. The
+/// default value itself is not part of the codec. This is the encoding that
+/// flyingrobots/wesley#985 decided.
+fn op_for_operation_argument(argument: &OperationArgument) -> CodecOp {
+    let op = op_for(&argument.r#type);
+    if argument.default_value.is_some() && !matches!(op, CodecOp::Option(_)) {
+        CodecOp::Option(Box::new(op))
+    } else {
+        op
+    }
 }
 
 /// Lower one [`TypeReference`] into a [`CodecOp`]: nullable wraps in an option,

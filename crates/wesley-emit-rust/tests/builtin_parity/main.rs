@@ -79,9 +79,12 @@ fn defaulted_non_null_arguments_match_the_built_in_emitters() {
         scratch.path(),
     );
 
+    // `direct-encoder` is the accepted difference of Table 2 in the README: the
+    // enum argument is written as `write_option(&value.sort, enc_sort_order)`
+    // where the built-in codec wraps `enc_sort_order` in a forwarding closure.
     assert_eq!(
         report,
-        "defaulted-arguments\n  models: same syntax, different layout\n  codecs: identical bytes\n"
+        "defaulted-arguments\n  models: same syntax, different layout\n  codecs: accepted: direct-encoder\n"
     );
 }
 
