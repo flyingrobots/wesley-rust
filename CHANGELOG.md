@@ -6,6 +6,13 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Added
 
+- A test compares `wesley-rust` with Wesley's built-in Rust emitters on every GraphQL file in Wesley's repository at commit `713a6cd0` (flyingrobots/wesley#1083). Of 47 files, Wesley lowers 36 and rejects 11, for which neither emitter runs. Models: 12 are identical bytes, 23 differ only in layout, and 1 has renamed types. Codecs: 21 differ only in layout and 15 differ by accepted differences. The README lists each result under "Parity with Wesley's built-in emitters". The accepted differences from built-in output are:
+  - **Layout.** `prettyplease` chooses indentation, line breaks, blank lines, trailing commas and braces around a one-expression `match` arm.
+  - **Encoders passed directly.** `|writer, x| enc_date(writer, x)` is `enc_date`. The bytes written do not change.
+  - **`Float` converted at the codec boundary.** Codecs write `value as f32` and read with `.map(f64::from)`, because the model holds `f64` and the wire holds `f32` (#3). The built-in codec for a `Float` field does not compile against its model.
+  - **Custom scalar codec names.** A scalar named `UUID` calls `enc_uuid` and `dec_uuid`, which were `enc_u_u_i_d` and `dec_u_u_i_d`. Neither emitter generates these functions (flyingrobots/wesley#1034), so code that supplies them must rename them.
+  - **A field that starts with an underscore.** The operation types for `Query._cli` are `QueryCliRequest` and `QueryCliResponse`, which were `QuerycliRequest` and `QuerycliResponse`, and their codec functions are `encode_query_cli_request` and the like. Names on the wire do not change.
+
 - Browser JavaScript can generate Rust model declarations from Wesley IR through the `wesley-rust-web` Wasm binding. The browser check compares its output with the CLI and checks both malformed and unsupported IR.
 
 - `wesley-rust` reads released Wesley IR from standard input or a file. It

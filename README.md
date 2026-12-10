@@ -86,6 +86,45 @@ Rules every change keeps:
 - **Deterministic to the byte.** The same IR and options give the same bytes on every machine. CI runs the generator twice and compares.
 - **The IR is the only input.** The target reads the published IR (flyingrobots/wesley#881) and never depends on Wesley's internals.
 
+## Parity with Wesley's built-in emitters
+
+`wesley-rust` replaces the Rust emitters built into Wesley (`wesley emit rust` and `wesley emit le-binary-rust`), so a test compares the two on every GraphQL file in Wesley's repository. The built-in emitters are a dev-dependency pinned to one Wesley commit in [the emitter's manifest](crates/wesley-emit-rust/Cargo.toml), and the test reads the GraphQL files from the checkout Cargo fetched for that commit. For each file it lowers the schema with Wesley's own `wesley-core`, generates models and codecs with the built-in library, runs the `wesley-rust` program on the same IR and operation listing, and writes one line for each output. The whole report must equal [the reviewed report](crates/wesley-emit-rust/tests/builtin_parity/expected.txt).
+
+```sh
+cargo test --locked --test builtin_parity
+```
+
+_Listing 2. Run the parity check. It needs no Wesley checkout of your own; when the report changes, the failure names a file under `target/tmp` that holds the new one._
+
+Each line of the report is one of the results in Table 1.
+
+| Report line | Meaning |
+| --- | --- |
+| `identical bytes` | The two emitters wrote the same file. |
+| `same syntax, different layout` | The files parse to the same Rust. They differ only in what a printer chooses: indentation, line breaks, blank lines, trailing commas and braces around a one-expression `match` arm. |
+| `accepted: ...` | The files differ only by the accepted differences in Table 2, which the line names. |
+| `does not lower: no emitter runs` | Wesley rejects the schema, so neither emitter has an IR to read. |
+| `DIFFERENT: ...` | Anything else, with the first line that differs. No reviewed report contains this line. |
+
+_Table 1. Results in the parity report. Only the first four are accepted, so any other difference fails the test._
+
+The test accepts a difference only when a rule in Table 2 explains it. It applies each rule to the built-in output's syntax tree, prints both trees with `prettyplease`, and requires the printed text to be equal. Comments are not part of a syntax tree, so the test compares comment lines separately.
+
+| Name in the report | Built-in output | `wesley-rust` output | Why it is accepted |
+| --- | --- | --- | --- |
+| `direct-encoder` | `writer.write_option(&value.at, \|writer, x\| enc_date(writer, x))` | `writer.write_option(&value.at, enc_date)` | The closure only forwards its arguments, so the call is the same. The bytes written do not change. |
+| `float-boundary` | `writer.write_f32_le(value.ratio)` and `reader.read_f32_le()?` | `writer.write_f32_le(value.ratio as f32)` and `reader.read_f32_le().map(f64::from)?` | Models hold a GraphQL `Float` as `f64` and the wire holds `f32`, so the built-in codec does not compile against its own model ([issue 3](https://github.com/flyingrobots/wesley-rust/issues/3)). The wire stays four bytes. |
+| `scalar-codec-names` | `enc_u_u_i_d`, `dec_u_u_i_d` | `enc_uuid`, `dec_uuid` | Names come from `wesley-rust-syntax`, which keeps an acronym as one word. These functions are called but not generated, by either emitter ([Wesley issue 1034](https://github.com/flyingrobots/wesley/issues/1034)), so code that supplies them must use the new names. |
+| `renamed A -> B` | `QuerycliRequest`, `encode_querycli_request` | `QueryCliRequest`, `encode_query_cli_request` | The same naming rules start a new word at an underscore, here for the field `_cli`. Every use of the name changes with its declaration, and codecs follow the renames of their models. Names on the wire do not change, because `#[serde(rename)]` values and operation metadata are compared as written. |
+
+_Table 2. Accepted differences from the built-in emitters. Each one changes Rust source without changing what is serialized._
+
+A rename is accepted only when the two files declare the same number of names in the same order, each built-in name maps to one new name, and no two names merge. The report lists every rename, so a reviewer sees each one.
+
+The check has three limits. It covers the generated source, not Wesley's `--metadata-out` sidecar or its `--codec-import` option, which `wesley-rust` does not have. It covers the schemas in Wesley's repository, and none of them has an operation argument that is non-null with a default: the built-in emitter now generates codecs for those ([Wesley issue 985](https://github.com/flyingrobots/wesley/issues/985)), and `wesley-rust` still refuses them. And it describes the pinned commit only.
+
+To compare against a newer Wesley, change the `rev` of both pinned dependencies, run the test, read the new report beside the old one, and replace `expected.txt` only when every changed line is one you accept.
+
 ## License
 
 Apache 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
