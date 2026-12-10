@@ -18,7 +18,7 @@ test/fixtures/blade/schema-v2.graphql
   codecs: same syntax, different layout
 test/fixtures/cli-canon/qw.graphql
   models: accepted: renamed QuerycliRequest -> QueryCliRequest, QuerycliResponse -> QueryCliResponse
-  codecs: accepted: renamed dec_querycli_request -> dec_query_cli_request, decode_querycli_request -> decode_query_cli_request, enc_querycli_request -> enc_query_cli_request, encode_querycli_request -> encode_query_cli_request
+  codecs: accepted: model-renames; renamed dec_querycli_request -> dec_query_cli_request, decode_querycli_request -> decode_query_cli_request, enc_querycli_request -> enc_query_cli_request, encode_querycli_request -> encode_query_cli_request
 test/fixtures/composition/collision.graphql
   models: identical bytes
   codecs: same syntax, different layout

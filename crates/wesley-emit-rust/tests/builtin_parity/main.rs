@@ -51,7 +51,10 @@ fn every_wesley_fixture_matches_the_built_in_emitters_or_an_accepted_difference(
 
 /// Each report line that differs from the line at the same position in
 /// `expected`, so that a failure in CI shows what changed without the report
-/// file. A report with a file added or removed differs from there to its end.
+/// file. After a file is added or removed, later lines are compared out of
+/// step: some print as changed that are not, and a line that happens to equal
+/// the one at its position does not print. The caller has found the reports
+/// unequal, so when no line differs the result says what is left.
 fn changed_lines(expected: &str, actual: &str) -> String {
     let mut expected = expected.lines();
     let mut actual = actual.lines();
@@ -60,6 +63,11 @@ fn changed_lines(expected: &str, actual: &str) -> String {
     loop {
         let (expected_line, actual_line) = (expected.next(), actual.next());
         if expected_line.is_none() && actual_line.is_none() {
+            if changed.is_empty() {
+                changed.push_str(
+                    "no line differs: the reports differ only in line endings or a final newline\n",
+                );
+            }
             return changed;
         }
         if expected_line != actual_line {
@@ -77,8 +85,30 @@ fn changed_lines(expected: &str, actual: &str) -> String {
 /// indented line that is not one of the four accepted results in the README.
 /// A `DIFFERENT` line is one, and so is an `accepted:` line that names no
 /// rule and no rename, or a line of a kind this function does not know.
-fn unaccepted_results(_report: &str) -> Vec<&str> {
-    Vec::new()
+fn unaccepted_results(report: &str) -> Vec<&str> {
+    report
+        .lines()
+        .filter(|line| line.starts_with(' '))
+        .map(str::trim)
+        .filter(|line| !is_accepted_result(line))
+        .collect()
+}
+
+fn is_accepted_result(line: &str) -> bool {
+    if line == "does not lower: no emitter runs" {
+        return true;
+    }
+    let Some(result) = line
+        .strip_prefix("models: ")
+        .or_else(|| line.strip_prefix("codecs: "))
+    else {
+        return false;
+    };
+    result == "identical bytes"
+        || result == "same syntax, different layout"
+        || result
+            .strip_prefix("accepted: ")
+            .is_some_and(|named| !named.trim().is_empty())
 }
 
 /// The lines of the report for one GraphQL file.

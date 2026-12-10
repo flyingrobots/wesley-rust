@@ -80,6 +80,10 @@ const RULES: [(&str, Rule); 3] = [
     ("scalar-codec-names", scalar_codec_names),
 ];
 
+/// The name the report gives to renames a source did not declare but uses:
+/// a codec's uses of the names its models renamed.
+const MODEL_RENAMES: &str = "model-renames";
+
 /// Codec functions for custom scalars that the generated source calls but
 /// does not declare, so no declaration pairs the old name with the new one.
 const SCALAR_CODEC_NAMES: [(&str, &str); 2] =
@@ -102,12 +106,13 @@ fn explain(
     if prettyplease::unparse(&builtin) == expected {
         return Ok(Parity::Layout);
     }
-    let rules = RULES
+    let mut rules: Vec<&'static str> = RULES
         .into_iter()
         .filter_map(|(name, rule)| rule(&mut builtin).then_some(name))
         .collect();
     let declared = renames(&declared_names(&builtin), &declared_names(&external))?;
     let mut names = declared.clone();
+    let mut models = BTreeMap::new();
     for (from, to) in inherited {
         let earlier = names.entry(from.clone()).or_insert_with(|| to.clone());
         if earlier != to {
@@ -115,6 +120,16 @@ fn explain(
                 "`{from}` is renamed inconsistently: `{earlier}` and `{to}`"
             ));
         }
+        if !declared.contains_key(from) {
+            models.insert(from.clone(), to.clone());
+        }
+    }
+    // The result does not repeat inherited renames, so it says when they
+    // applied: an accepted result always names what explains it.
+    let mut model_renames = Rename::new(&models);
+    model_renames.visit_file_mut(&mut builtin.clone());
+    if model_renames.changed {
+        rules.push(MODEL_RENAMES);
     }
     Rename::new(&names).visit_file_mut(&mut builtin);
     let actual = prettyplease::unparse(&builtin);
@@ -387,7 +402,7 @@ impl Rename<'_> {
     }
 
     /// Apply the renames to each identifier-shaped word of `text`.
-    fn words(&self, text: &str) -> String {
+    fn words(&mut self, text: &str) -> String {
         let is_word = |character: char| character.is_ascii_alphanumeric() || character == '_';
         let mut renamed = String::with_capacity(text.len());
         let mut rest = text;
@@ -396,7 +411,13 @@ impl Rename<'_> {
                 .find(|character| !is_word(character))
                 .unwrap_or(rest.len());
             let (head, tail) = rest.split_at(word);
-            renamed.push_str(self.names.get(head).map_or(head, String::as_str));
+            match self.names.get(head) {
+                Some(name) => {
+                    self.changed = true;
+                    renamed.push_str(name);
+                }
+                None => renamed.push_str(head),
+            }
             let gap = tail.find(is_word).unwrap_or(tail.len());
             let (head, tail) = tail.split_at(gap);
             renamed.push_str(head);
